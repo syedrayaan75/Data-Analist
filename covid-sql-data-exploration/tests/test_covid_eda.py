@@ -168,6 +168,15 @@ def test_eda_joins_cte_temp_table_and_views(
     assert len(cte_rows) == 5
     assert cte_rows[0]["rolling_people_vaccinated"] == tmp_rows[0]["rolling_people_vaccinated"]
 
+    # LAG() growth + global timeline + side-by-side comparison
+    lag_rows = repo.get_mom_growth_lag("India", limit=6)
+    assert len(lag_rows) == 6
+    timeline = repo.get_global_timeline()
+    assert len(timeline) >= 20
+    comparison = repo.get_country_comparison(["India", "United States"])
+    assert len(comparison) == 2
+    assert comparison[0]["gdp_per_capita"] > 0
+
     # Query error wraps cleanly
     with pytest.raises(QueryExecutionError):
         repo.get_bi_view_preview("vw_global_numbers")
@@ -184,19 +193,21 @@ def test_web_dashboard_sql_lab_and_csv_export(db: DatabaseManager) -> None:
     assert health.status_code == 200
     assert health.get_json()["status"] == "ok"
 
-    home = client.get("/?country=India&continent=Asia")
+    home = client.get("/?country=India&compare=United+States&continent=Asia")
     assert home.status_code == 200
     assert b"Global COVID-19 Deaths" in home.data
-    assert b"India" in home.data
+    assert b"Side-by-Side Country Comparison" in home.data
+    assert b"country-trend-svg" in home.data
 
     lab = client.get("/sql-lab?country=United+States")
     assert lab.status_code == 200
     assert b"WITH PopvsVac AS" in lab.data
     assert b"CREATE TEMPORARY TABLE" in lab.data
+    assert b"LAG(new_cases" in lab.data
 
-    csv_resp = client.get("/export/vw_country_infection_rates.csv")
+    csv_resp = client.get("/export/vw_global_timeline.csv")
     assert csv_resp.status_code == 200
-    assert b"percent_population_infected" in csv_resp.data
+    assert b"global_new_cases" in csv_resp.data
 
     api = client.get("/api/overview")
     assert api.status_code == 200

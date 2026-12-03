@@ -6,11 +6,20 @@
   <div>
     <h1>Global COVID-19 Deaths &amp; Vaccinations EDA</h1>
     <div class="muted">
-      Multi-table MySQL exploration across <strong>CovidDeaths</strong> &amp; <strong>CovidVaccinations</strong> ({{ global_stats.country_count }} countries, {{ global_stats.rows_count }} snapshots).
+      Multi-table MySQL exploration across <strong>CovidDeaths</strong> &amp; <strong>CovidVaccinations</strong> ({{ global_stats.country_count }} countries &bull; {{ global_stats.rows_count }} snapshots).
     </div>
   </div>
   <a href="{{ url_for('sql_lab', country=selected_country) }}" class="btn btn-primary">Open SQL Lab &amp; Views</a>
 </section>
+
+<div class="chip-row" aria-label="Quick country selector">
+  {% for qc in quick_countries %}
+    <a href="{{ url_for('dashboard', country=qc, compare=compare_country, continent=active_continent) }}"
+       class="chip {% if qc == selected_country %}active{% endif %}">
+      {{ qc }}
+    </a>
+  {% endfor %}
+</div>
 
 <section class="kpi-grid">
   <div class="kpi-card">
@@ -33,7 +42,16 @@
 
 <div class="grid-2">
   <section class="panel">
-    <h2 style="margin-top: 0; font-size: 1.15rem;">Continent Death Counts (<code>vw_continent_death_counts</code>)</h2>
+    <h2 style="margin-top: 0; font-size: 1.12rem;">Global Epidemic Waves (<code>vw_global_timeline</code>)</h2>
+    <div class="chart-box">
+      <svg id="global-wave-svg" viewBox="0 0 560 175" style="width: 100%; height: auto; display: block;"></svg>
+      <div class="chart-legend">
+        <span><span class="dot" style="background: var(--accent);"></span>Global New Cases / Period</span>
+        <span><span class="dot" style="background: var(--emerald);"></span>Global New Vaccinations / Period</span>
+      </div>
+    </div>
+
+    <h3 style="margin: 14px 0 10px; font-size: 1rem;">Continent Death Breakdown (<code>vw_continent_death_counts</code>)</h3>
     {% set max_deaths = (continent_rows[0].total_death_count if continent_rows else 1) or 1 %}
     {% for row in continent_rows %}
       <div class="bar-row">
@@ -49,11 +67,12 @@
   </section>
 
   <section class="panel">
-    <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
-      <h2 style="margin: 0; font-size: 1.15rem;">Rolling Vaccination &amp; Infection Trend</h2>
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+      <h2 style="margin: 0; font-size: 1.12rem;">{{ selected_country }}: Infection vs Rolling Vaccination</h2>
       <form method="get" action="{{ url_for('dashboard') }}" style="display: flex; gap: 6px;">
+        <input type="hidden" name="compare" value="{{ compare_country }}" />
         {% if active_continent %}<input type="hidden" name="continent" value="{{ active_continent }}" />{% endif %}
-        <select name="country" onchange="this.form.submit()">
+        <select name="country" onchange="this.form.submit()" aria-label="Select primary country">
           {% for c in countries %}
             <option value="{{ c }}" {% if c == selected_country %}selected{% endif %}>{{ c }}</option>
           {% endfor %}
@@ -63,14 +82,22 @@
 
     {% if timeseries %}
       {% set latest = timeseries[-1] %}
-      <div style="display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; font-size: 0.88rem;">
-        <span><strong>{{ selected_country }}</strong> Pop: {{ "{:,}".format(latest.population|int) }}</span>
+      <div style="display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; font-size: 0.86rem;">
+        <span>Pop: <strong>{{ "{:,}".format(latest.population|int) }}</strong></span>
         <span>Infected: <strong style="color: var(--accent);">{{ latest.percent_population_infected }}%</strong></span>
         <span>Death %: <strong style="color: var(--rose);">{{ latest.death_percentage }}%</strong></span>
         <span>Rolling Vac %: <strong style="color: var(--emerald);">{{ latest.percent_vaccinated }}%</strong></span>
       </div>
 
-      <div class="table-wrap" style="max-height: 240px; overflow-y: auto;">
+      <div class="chart-box">
+        <svg id="country-trend-svg" viewBox="0 0 560 175" style="width: 100%; height: auto; display: block;"></svg>
+        <div class="chart-legend">
+          <span><span class="dot" style="background: var(--accent);"></span>% Population Infected</span>
+          <span><span class="dot" style="background: var(--emerald);"></span>Rolling Vaccination Doses / 100</span>
+        </div>
+      </div>
+
+      <div class="table-wrap" style="max-height: 210px; overflow-y: auto;">
         <table style="min-width: 440px;">
           <thead>
             <tr>
@@ -99,13 +126,56 @@
 </div>
 
 <section class="panel">
+  <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px;">
+    <div>
+      <h2 style="margin: 0; font-size: 1.12rem;">Side-by-Side Country Comparison (Multi-Table JOIN)</h2>
+      <div class="muted" style="font-size: 0.84rem;">Comparing <strong>CovidDeaths</strong> metrics with <strong>CovidVaccinations</strong> (GDP &amp; Doses/100)</div>
+    </div>
+    <form method="get" action="{{ url_for('dashboard') }}" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+      <select name="country" aria-label="Primary country">
+        {% for c in countries %}
+          <option value="{{ c }}" {% if c == selected_country %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+      <span class="muted">vs</span>
+      <select name="compare" aria-label="Comparison country">
+        {% for c in countries %}
+          <option value="{{ c }}" {% if c == compare_country %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-primary">Compare</button>
+    </form>
+  </div>
+
+  <div class="compare-grid">
+    {% for item in comparison %}
+      <div class="compare-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <strong style="font-size: 1.05rem; color: var(--accent);">{{ item.location }}</strong>
+          <span class="badge">{{ item.continent }}</span>
+        </div>
+        <div class="compare-stat"><span>Population</span><strong>{{ "{:,}".format(item.population|int) }}</strong></div>
+        <div class="compare-stat"><span>Peak Cases</span><strong>{{ "{:,}".format(item.peak_cases|int) }}</strong></div>
+        <div class="compare-stat"><span>Total Deaths</span><strong style="color: var(--rose);">{{ "{:,}".format(item.peak_deaths|int) }}</strong></div>
+        <div class="compare-stat"><span>Infection Rate</span><strong style="color: var(--accent);">{{ item.infection_rate_pct }}%</strong></div>
+        <div class="compare-stat"><span>Case Fatality (CFR)</span><strong style="color: var(--amber);">{{ item.death_rate_pct }}%</strong></div>
+        <div class="compare-stat"><span>Doses / 100 Pop</span><strong style="color: var(--emerald);">{{ item.vaccine_doses_per_100 }}%</strong></div>
+        <div class="compare-stat"><span>Peak ICU Load</span><strong>{{ "{:,}".format(item.peak_icu|int) }}</strong></div>
+        <div class="compare-stat"><span>GDP / Capita</span><strong>${{ "{:,.0f}".format(item.gdp_per_capita) }}</strong></div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel">
   <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
-    <h2 style="margin: 0; font-size: 1.15rem;">Country Infection &amp; Mortality Rates (<code>vw_country_infection_rates</code>)</h2>
+    <h2 style="margin: 0; font-size: 1.12rem;">Country Infection &amp; Mortality Rates (<code>vw_country_infection_rates</code>)</h2>
     <a href="{{ url_for('export_bi_csv', view_name='vw_country_infection_rates') }}" class="btn btn-outline">Download BI CSV</a>
   </div>
 
   <form method="get" action="{{ url_for('dashboard') }}" class="filter-bar">
     <input type="hidden" name="country" value="{{ selected_country }}" />
+    <input type="hidden" name="compare" value="{{ compare_country }}" />
     <select name="continent">
       <option value="">All Continents</option>
       {% for cont in continents %}
@@ -134,7 +204,7 @@
         {% for row in country_rows %}
           <tr>
             <td>
-              <a href="{{ url_for('dashboard', country=row.location, continent=active_continent) }}" style="color: var(--accent); font-weight: 700;">
+              <a href="{{ url_for('dashboard', country=row.location, compare=compare_country, continent=active_continent) }}" style="color: var(--accent); font-weight: 700;">
                 {{ row.location }}
               </a>
             </td>
@@ -150,4 +220,54 @@
     </table>
   </div>
 </section>
+
+<script>
+  (() => {
+    const globalData = {{ global_timeline|tojson }};
+    const tsData = {{ timeseries|tojson }};
+
+    function drawDualLine(svgId, seriesA, seriesB, labels, colorA, colorB) {
+      const svg = document.getElementById(svgId);
+      if (!svg || labels.length < 2) return;
+      const W = 560, H = 175, padL = 36, padR = 14, padT = 14, padB = 26;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const maxA = Math.max(...seriesA, 1);
+      const maxB = Math.max(...seriesB, 1);
+
+      const pts = (arr, maxV) => arr.map((v, i) => {
+        const x = padL + (i / (arr.length - 1)) * plotW;
+        const y = padT + plotH - (v / maxV) * plotH;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+
+      svg.innerHTML = `
+        <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#334155" stroke-width="1" />
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#334155" stroke-width="1" />
+        <polyline fill="none" stroke="${colorA}" stroke-width="2.6" points="${pts(seriesA, maxA)}" />
+        <polyline fill="none" stroke="${colorB}" stroke-width="2.6" points="${pts(seriesB, maxB)}" />
+        <text x="${padL}" y="${H - 6}" fill="#94a3b8" font-size="10">${labels[0]}</text>
+        <text x="${W - padR - 58}" y="${H - 6}" fill="#94a3b8" font-size="10">${labels[labels.length - 1]}</text>
+      `;
+    }
+
+    drawDualLine(
+      "global-wave-svg",
+      globalData.map((d) => Number(d.global_new_cases || 0)),
+      globalData.map((d) => Number(d.global_new_vaccinations || 0)),
+      globalData.map((d) => d.report_date),
+      "#38bdf8",
+      "#34d399"
+    );
+
+    drawDualLine(
+      "country-trend-svg",
+      tsData.map((d) => Number(d.percent_population_infected || 0)),
+      tsData.map((d) => Number(d.percent_vaccinated || 0)),
+      tsData.map((d) => d.report_date),
+      "#38bdf8",
+      "#34d399"
+    );
+  })();
+</script>
 {% endblock %}

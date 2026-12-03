@@ -144,6 +144,26 @@ JOIN CovidVaccinations vac
    AND dea.report_date = vac.report_date
 WHERE dea.continent IS NOT NULL AND dea.continent <> '';
 
+-- 12. Period-over-Period Growth Rate using LAG() Window Function
+WITH MonthlyGrowth AS (
+    SELECT
+        location,
+        report_date,
+        new_cases,
+        LAG(new_cases, 1, 0) OVER (PARTITION BY location ORDER BY report_date) AS prev_period_cases
+    FROM CovidDeaths
+    WHERE continent IS NOT NULL AND continent <> ''
+)
+SELECT
+    location,
+    report_date,
+    new_cases,
+    prev_period_cases,
+    ROUND(((CAST(new_cases AS DECIMAL(18, 4)) - prev_period_cases) / NULLIF(prev_period_cases, 0)) * 100, 2)
+        AS growth_pct
+FROM MonthlyGrowth
+ORDER BY location, report_date;
+
 SELECT
     *,
     ROUND((rolling_people_vaccinated / NULLIF(population, 0)) * 100, 2) AS PercentVaccinated
@@ -166,3 +186,23 @@ JOIN CovidVaccinations vac
     ON dea.location = vac.location
    AND dea.report_date = vac.report_date
 WHERE dea.continent IS NOT NULL AND dea.continent <> '';
+
+-- 12. Period-over-Period Growth Rate using LAG() Window Function
+WITH MonthlyGrowth AS (
+    SELECT
+        location,
+        report_date,
+        new_cases,
+        LAG(new_cases, 1, 0) OVER (PARTITION BY location ORDER BY report_date) AS prev_period_cases
+    FROM CovidDeaths
+    WHERE continent IS NOT NULL AND continent <> ''
+)
+SELECT
+    location,
+    report_date,
+    new_cases,
+    prev_period_cases,
+    ROUND(((CAST(new_cases AS DECIMAL(18, 4)) - prev_period_cases) / NULLIF(prev_period_cases, 0)) * 100, 2)
+        AS growth_pct
+FROM MonthlyGrowth
+ORDER BY location, report_date;

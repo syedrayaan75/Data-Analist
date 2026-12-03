@@ -5,7 +5,7 @@
 <section class="hero">
   <div>
     <h1>SQL Exploration Lab &amp; BI View Exports</h1>
-    <div class="muted">Inspect the live MySQL queries (CTEs, Temp Tables, Window Functions, JOINs, CAST, and Views) and download CSVs for Tableau / Power BI.</div>
+    <div class="muted">Inspect the live MySQL queries (CTEs, LAG/SUM Window Functions, Temp Tables, JOINs, CAST, and Views) and download CSVs for Tableau / Power BI.</div>
   </div>
   <form method="get" action="{{ url_for('sql_lab') }}">
     <select name="country" onchange="this.form.submit()">
@@ -29,13 +29,16 @@
 
 {% for q in queries %}
   <section class="panel">
-    <h2 style="margin: 0 0 8px; font-size: 1.1rem;">{{ q.title }}</h2>
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px;">
+      <h2 style="margin: 0; font-size: 1.1rem;">{{ q.title }}</h2>
+      <button type="button" class="btn btn-outline copy-sql-btn" data-sql-id="sql-{{ q.id }}">Copy SQL</button>
+    </div>
     <div class="skill-badges">
       {% for s in q.skills %}
         <span class="badge">{{ s }}</span>
       {% endfor %}
     </div>
-    <pre class="sql-box">{{ q.sql }}</pre>
+    <pre class="sql-box" id="sql-{{ q.id }}">{{ q.sql }}</pre>
     {% if q.rows %}
       <div class="table-wrap">
         <table>
@@ -60,4 +63,17 @@
     {% endif %}
   </section>
 {% endfor %}
+
+<script>
+  document.querySelectorAll(".copy-sql-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const pre = document.getElementById(btn.dataset.sqlId);
+      if (!pre || !navigator.clipboard) return;
+      await navigator.clipboard.writeText(pre.textContent);
+      const orig = btn.textContent;
+      btn.textContent = "Copied!";
+      setTimeout(() => { btn.textContent = orig; }, 1200);
+    });
+  });
+</script>
 {% endblock %}

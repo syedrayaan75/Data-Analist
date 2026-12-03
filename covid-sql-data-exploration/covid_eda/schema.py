@@ -135,6 +135,28 @@ VIEWS_DDL: tuple[tuple[str, str], ...] = (
         WHERE dea.continent IS NOT NULL AND dea.continent <> ''
         """,
     ),
+    (
+        "vw_global_timeline",
+        """
+        CREATE VIEW vw_global_timeline AS
+        SELECT
+            dea.report_date,
+            SUM(dea.new_cases) AS global_new_cases,
+            SUM(CAST(dea.new_deaths AS UNSIGNED)) AS global_new_deaths,
+            SUM(CAST(NULLIF(vac.new_vaccinations, '') AS UNSIGNED)) AS global_new_vaccinations,
+            ROUND(
+                (SUM(CAST(dea.new_deaths AS DECIMAL(18, 4))) / NULLIF(SUM(dea.new_cases), 0)) * 100,
+                2
+            ) AS monthly_death_percentage
+        FROM CovidDeaths dea
+        INNER JOIN CovidVaccinations vac
+            ON dea.location = vac.location
+           AND dea.report_date = vac.report_date
+        WHERE dea.continent IS NOT NULL AND dea.continent <> ''
+        GROUP BY dea.report_date
+        ORDER BY dea.report_date ASC
+        """,
+    ),
 )
 
 

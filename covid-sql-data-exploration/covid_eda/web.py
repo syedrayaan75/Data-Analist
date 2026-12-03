@@ -47,28 +47,41 @@ def create_app(
         continent = request.args.get("continent", "").strip() or None
         search = request.args.get("q", "").strip() or None
         selected_country = request.args.get("country", "India").strip() or "India"
+        compare_country = request.args.get("compare", "United States").strip() or "United States"
 
         global_stats = repo.get_global_numbers()
         continents = repo.list_continents()
         countries = repo.list_countries()
         if selected_country not in countries and countries:
             selected_country = countries[0]
+        if compare_country not in countries and len(countries) > 1:
+            compare_country = countries[1]
 
         continent_rows = repo.get_continent_breakdown()
         country_rows = repo.get_country_infection_rates(continent=continent, search=search)
         timeseries = repo.get_country_timeseries(selected_country) if countries else []
+        global_timeline = repo.get_global_timeline()
+        comparison = repo.get_country_comparison([selected_country, compare_country])
+        quick_countries = [
+            c for c in ("India", "United States", "United Kingdom", "Germany", "Brazil", "Japan")
+            if c in countries
+        ]
 
         return render_template(
             "dashboard.html",
             global_stats=global_stats,
             continents=continents,
             countries=countries,
+            quick_countries=quick_countries,
             active_continent=continent or "",
             search_query=search or "",
             selected_country=selected_country,
+            compare_country=compare_country,
             continent_rows=continent_rows,
             country_rows=country_rows,
             timeseries=timeseries,
+            global_timeline=global_timeline,
+            comparison=comparison,
         )
 
     @app.get("/sql-lab")

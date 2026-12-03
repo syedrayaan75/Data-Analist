@@ -12,6 +12,7 @@ ALLOWED_BI_VIEWS = frozenset(
         "vw_continent_death_counts",
         "vw_country_infection_rates",
         "vw_percent_population_vaccinated",
+        "vw_global_timeline",
     }
 )
 
@@ -293,12 +294,78 @@ class CovidAnalyticsRepository:
             cur.execute(f"SELECT * FROM `{view_name}` LIMIT %s", (limit,))
             return [_normalize_row(r) for r in cur.fetchall()]
 
+    def get_global_timeline(self) -> list[dict[str, Any]]:
+        with self.db.cursor(dictionary=True) as cur:
+            cur.execute(
+                "SELECT report_date, global_new_cases, global_new_deaths, "
+                "global_new_vaccinations, monthly_death_percentage "
+                "FROM vw_global_timeline"
+            )
+            return [_normalize_row(r) for r in cur.fetchall()]
+
+    def get_country_comparison(self, locations: list[str]) -> list[dict[str, Any]]:
+        cleaned = [loc.strip() for loc in locations if loc and loc.strip()][:5]
+        if not cleaned:
+            return []
+        placeholders = ", ".join(["%s"] * len(cleaned))
+        sql = (
+            "SELECT dea.location, dea.continent, dea.population, "
+            "MAX(dea.total_cases) AS peak_cases, "
+            "MAX(CAST(dea.total_deaths AS UNSIGNED)) AS peak_deaths, "
+            "MAX(dea.icu_patients) AS peak_icu, "
+            "ROUND(MAX((CAST(dea.total_cases AS DECIMAL(18, 4)) / NULLIF(dea.population, 0)) * 100), 2) "
+            "AS infection_rate_pct, "
+            "ROUND((MAX(CAST(dea.total_deaths AS DECIMAL(18, 4))) / NULLIF(MAX(dea.total_cases), 0)) * 100, 2) "
+            "AS death_rate_pct, "
+            "ROUND(MAX((CAST(vac.total_vaccinations AS DECIMAL(18, 4)) / NULLIF(dea.population, 0)) * 100), 2) "
+            "AS vaccine_doses_per_100, "
+            "MAX(vac.gdp_per_capita) AS gdp_per_capita "
+            "FROM CovidDeaths dea "
+            "INNER JOIN CovidVaccinations vac "
+            "ON dea.location = vac.location AND dea.report_date = vac.report_date "
+            f"WHERE dea.location IN ({placeholders}) "
+            "AND dea.continent IS NOT NULL AND dea.continent <> '' "
+            "GROUP BY dea.location, dea.continent, dea.population "
+            "ORDER BY infection_rate_pct DESC"
+        )
+        with self.db.cursor(dictionary=True) as cur:
+            cur.execute(sql, tuple(cleaned))
+            return [_normalize_row(r) for r in cur.fetchall()]
+
+    def get_mom_growth_lag(self, location: str, limit: int = 12) -> list[dict[str, Any]]:
+        sql = """
+        WITH MonthlyGrowth AS (
+            SELECT
+                location,
+                report_date,
+                new_cases,
+                LAG(new_cases, 1, 0) OVER (PARTITION BY location ORDER BY report_date) AS prev_period_cases,
+                new_deaths
+            FROM CovidDeaths
+            WHERE location = %s AND continent IS NOT NULL AND continent <> ''
+        )
+        SELECT
+            location,
+            report_date,
+            new_cases,
+            prev_period_cases,
+            ROUND(((CAST(new_cases AS DECIMAL(18, 4)) - prev_period_cases) / NULLIF(prev_period_cases, 0)) * 100, 2)
+                AS case_growth_pct,
+            new_deaths
+        FROM MonthlyGrowth
+        ORDER BY report_date DESC
+        LIMIT %s
+        """
+        with self.db.cursor(dictionary=True) as cur:
+            cur.execute(sql, (location.strip(), limit))
+            return [_normalize_row(r) for r in cur.fetchall()]
+
     def get_sql_lab_queries(self, location: str = "India") -> list[dict[str, Any]]:
         """Run and return showcase queries with their exact SQL for the SQL Explorer UI."""
         return [
             {
                 "id": "cte_pop_vac",
-                "title": "CTE + Multi-Table JOIN + Rolling Window (PopvsVac)",
+                "title": "1. CTE + Multi-Table JOIN + Rolling Window (PopvsVac)",
                 "skills": ["CTE (WITH)", "INNER JOIN", "CAST", "SUM() OVER (PARTITION BY)"],
                 "sql": SQL_CTE_POP_VS_VAC.format(location_filter="AND dea.location = %s")
                 .replace("%s", f"'{location}'", 1)
@@ -306,8 +373,24 @@ class CovidAnalyticsRepository:
                 "rows": self.get_rolling_vaccinations_cte(location=location, limit=12),
             },
             {
+                "id": "lag_growth",
+                "title": "2. Period-over-Period Case Growth (LAG Window Function)",
+                "skills": ["LAG() OVER", "CTE", "NULLIF Safe Division", "CAST"],
+                "sql": (
+                    f"WITH MonthlyGrowth AS (\n"
+                    f"    SELECT location, report_date, new_cases,\n"
+                    f"           LAG(new_cases, 1, 0) OVER (PARTITION BY location ORDER BY report_date) AS prev_period_cases\n"
+                    f"    FROM CovidDeaths WHERE location = '{location}'\n"
+                    f")\n"
+                    f"SELECT location, report_date, new_cases, prev_period_cases,\n"
+                    f"       ROUND(((CAST(new_cases AS DECIMAL(18,4)) - prev_period_cases) / NULLIF(prev_period_cases, 0)) * 100, 2) AS case_growth_pct\n"
+                    f"FROM MonthlyGrowth ORDER BY report_date DESC LIMIT 12;"
+                ),
+                "rows": self.get_mom_growth_lag(location=location, limit=12),
+            },
+            {
                 "id": "temp_table",
-                "title": "Temp Table Pipeline (PercentPopulationVaccinated)",
+                "title": "3. Temp Table Pipeline (PercentPopulationVaccinated)",
                 "skills": ["CREATE TEMPORARY TABLE", "INSERT INTO SELECT", "Window Function"],
                 "sql": (
                     "CREATE TEMPORARY TABLE tmp_percent_vaccinated (...);\n"
@@ -323,10 +406,25 @@ class CovidAnalyticsRepository:
                 "rows": self.get_rolling_vaccinations_temp_table(location=location, limit=12),
             },
             {
+                "id": "gdp_join",
+                "title": "4. Multi-Table JOIN: GDP per Capita vs Mortality & Vaccination",
+                "skills": ["INNER JOIN", "MAX/GROUP BY", "Multi-KPI Calculation"],
+                "sql": (
+                    "SELECT dea.location, dea.continent, MAX(dea.total_cases) AS peak_cases,\n"
+                    "       ROUND(MAX((CAST(dea.total_cases AS DECIMAL(18,4)) / NULLIF(dea.population, 0)) * 100), 2) AS infection_rate_pct,\n"
+                    "       ROUND((MAX(CAST(dea.total_deaths AS DECIMAL(18,4))) / NULLIF(MAX(dea.total_cases), 0)) * 100, 2) AS death_rate_pct,\n"
+                    "       MAX(vac.gdp_per_capita) AS gdp_per_capita\n"
+                    "FROM CovidDeaths dea\n"
+                    "INNER JOIN CovidVaccinations vac ON dea.location = vac.location AND dea.report_date = vac.report_date\n"
+                    "GROUP BY dea.location, dea.continent, dea.population;"
+                ),
+                "rows": self.get_country_comparison(["India", "United States", "United Kingdom", "Germany", "Brazil"]),
+            },
+            {
                 "id": "bi_view",
-                "title": "BI-Ready SQL View (vw_country_infection_rates)",
-                "skills": ["CREATE VIEW", "MAX / GROUP BY", "CAST AS DECIMAL"],
-                "sql": "SELECT * FROM vw_country_infection_rates ORDER BY percent_population_infected DESC;",
-                "rows": self.get_bi_view_preview("vw_country_infection_rates", limit=18),
+                "title": "5. BI-Ready SQL View (vw_global_timeline)",
+                "skills": ["CREATE VIEW", "Multi-Table JOIN", "Tableau/Power BI Ready"],
+                "sql": "SELECT * FROM vw_global_timeline ORDER BY report_date ASC;",
+                "rows": self.get_bi_view_preview("vw_global_timeline", limit=24),
             },
         ]
