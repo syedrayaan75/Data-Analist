@@ -227,8 +227,11 @@ def validate_identifier(identifier: str) -> str:
 
 
 def initialize_database(db: DatabaseManager) -> None:
-    """Create the target MySQL database if it does not already exist."""
+    """Create the target MySQL database if not already accessible."""
     db_name = validate_identifier(db.config.database)
+    ok, _ = db.test_connection(include_database=True)
+    if ok:
+        return
     with db.cursor(include_database=False, commit=True) as cur:
         cur.execute(
             f"CREATE DATABASE IF NOT EXISTS `{db_name}` "

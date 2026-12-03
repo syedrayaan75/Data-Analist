@@ -223,6 +223,21 @@ def test_load_config_and_env_isolation(tmp_path: Path, monkeypatch: pytest.Monke
     assert "MYSQL_DATABASE" not in os.environ
 
 
+def test_load_config_mysql_url_and_ssl_pem(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MYSQL_URL", "mysql://cloud_user:p%40ss@db.cloud.io:25060/defaultdb")
+    monkeypatch.setenv("MYSQL_SSL_CA_PEM", "-----BEGIN CERTIFICATE-----\\nABC\\n-----END CERTIFICATE-----")
+    cfg = load_config()
+    assert cfg.host == "db.cloud.io"
+    assert cfg.port == 25060
+    assert cfg.user == "cloud_user"
+    assert cfg.password == "p@ss"
+    assert cfg.database == "defaultdb"
+    assert cfg.ssl_ca != ""
+    assert Path(cfg.ssl_ca).exists()
+    kwargs = cfg.to_connect_kwargs(include_database=True)
+    assert kwargs["ssl_verify_cert"] is True
+
+
 def test_connection_and_query_error_handling(
     db: DatabaseManager,
     fake_server: FakeMySQLServer,
@@ -326,7 +341,11 @@ def test_flask_web_app_full_user_journey(db: DatabaseManager) -> None:
     app.config["TESTING"] = True
     client = app.test_client()
 
-    # Home & filtered search
+    # Home, health check & filtered search
+    health = client.get("/health")
+    assert health.status_code == 200
+    assert health.get_json()["status"] == "ok"
+
     resp = client.get("/")
     assert resp.status_code == 200
     assert b"book" in resp.data and b"Inception" in resp.data

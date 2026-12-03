@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+import os
 from pathlib import Path
 from typing import Any
 
@@ -41,7 +42,7 @@ def create_app(
         template_folder=str(package_dir / "templates"),
         static_folder=str(package_dir / "static"),
     )
-    app.secret_key = "bookmyshow-local-dev-secret"
+    app.secret_key = os.getenv("FLASK_SECRET_KEY", "bookmyshow-local-dev-secret")
 
     if db is None:
         cfg: DatabaseConfig = load_config()
@@ -289,8 +290,14 @@ def create_app(
         return redirect(url_for("admin_dashboard"))
 
     # ------------------------------------------------------------------
-    # JSON APIs
+    # Health & JSON APIs
     # ------------------------------------------------------------------
+    @app.get("/health")
+    def health_check() -> Any:
+        ok, detail = db.test_connection(include_database=True)
+        status_code = 200 if ok else 503
+        return jsonify({"status": "ok" if ok else "error", "detail": detail}), status_code
+
     @app.get("/api/movies")
     def api_movies() -> Any:
         movies = repo.list_movies(

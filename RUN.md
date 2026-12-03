@@ -23,3 +23,9 @@ Double-click **`run_app.bat`** in the project root.
 1. Open the folder in VS Code.
 2. Press **`F5`** and select **`BookMyShow: Launch & Open Browser`**.
 3. Open **[BookMyShow — Movies in All Cities](http://127.0.0.1:5000/)**.
+
+---
+
+## Run on Any Mobile Phone (24/7 Cloud Link)
+
+To deploy a permanent public `https://` URL for interviews and mobile devices, follow **[DEPLOY.md](DEPLOY.md)**.

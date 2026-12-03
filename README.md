@@ -23,7 +23,11 @@ A complete **BookMyShow** ticket-booking, movie-rating, and box-office analytics
 ## Project Structure
 
 ```text
-├── RUN.md                      # Quick run guide with live browser link
+├── RUN.md                      # Quick run guide with browser link
+├── DEPLOY.md                   # Cloud hosting guide (Render + Cloud MySQL for mobile/interview access)
+├── wsgi.py                     # Production WSGI entrypoint (Gunicorn)
+├── Procfile                    # Process definition for Render / Railway
+├── render.yaml                 # Render blueprint config
 ├── run_app.py                  # One-step launcher (starts server + opens browser)
 ├── run_app.bat                 # Windows double-click launcher
 ├── main.py                     # CLI & web server entrypoint
@@ -91,6 +95,10 @@ A complete **BookMyShow** ticket-booking, movie-rating, and box-office analytics
    # Or launch the interactive terminal menu
    .\.venv\Scripts\python.exe main.py --cli
    ```
+
+## Cloud Deployment (24/7 Mobile & Interview Link)
+
+See **[DEPLOY.md](DEPLOY.md)** for step-by-step instructions to host this app on **Render** + a free **Cloud MySQL** database (using [wsgi.py](wsgi.py), [Procfile](Procfile), and [render.yaml](render.yaml)) so anyone can open it on mobile.
 
 ## Running Tests
 
