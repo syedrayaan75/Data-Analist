@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}{{ movie.title }} — Showtimes &amp; Reviews{% endblock %}
+
+{% block content %}
+<div class="panel" style="margin-top: 24px; background: {{ movie.poster_gradient }}; border: none;">
+  <div style="background: rgba(15,16,22,0.78); padding: 24px; border-radius: 12px;">
+    <div class="detail-hero">
+      {% if movie.poster_url %}
+        <img class="detail-poster" src="{{ movie.poster_url }}" alt="{{ movie.title }} poster" onerror="this.style.display='none'" />
+      {% endif %}
+      <div style="flex: 1; min-width: 240px;">
+        <div style="display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center;">
+          <div>
+            <span class="badge">{{ movie.certification }}</span>
+            <span class="badge">{{ movie.language }}</span>
+            <span class="badge">{{ movie.format_type }}</span>
+            <h1 style="margin: 12px 0 6px;">{{ movie.title }}</h1>
+            <div class="muted">{{ movie.genre }} &bull; {{ movie.duration_mins }} mins &bull; {{ movie.release_year }}</div>
+          </div>
+          <div class="rating-pill" style="font-size: 1.1rem; padding: 10px 16px;">
+            <span class="star">&#9733;</span>
+            {% if movie.avg_rating is not none %}
+              <span>{{ "%.1f"|format(movie.avg_rating) }}/10 ({{ movie.review_count }} reviews)</span>
+            {% else %}
+              <span>No ratings yet</span>
+            {% endif %}
+          </div>
+        </div>
+        <p style="margin-top: 14px; max-width: 780px;">{{ movie.description }}</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section class="panel">
+  <h2 style="margin-top: 0;">Theaters &amp; Showtimes ({{ selected_city_name }})</h2>
+  {% if theaters %}
+    {% for theater in theaters %}
+      <div class="theater-card">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap;">
+          <strong>{{ theater.theater_name }}</strong>
+          <span class="muted">{{ theater.theater_address }}, {{ theater.city_name }}</span>
+        </div>
+        <div class="showtime-list">
+          {% for sh in theater.shows %}
+            <a href="{{ url_for('seat_map', show_id=sh.id) }}" class="showtime-pill">
+              <span>{{ sh.show_time[11:16] }} &bull; {{ sh.screen_type }}</span>
+              <span class="showtime-sub">
+                {{ sh.show_time[:10] }} &bull; ₹{{ "%.0f"|format(sh.base_price) }} &bull; {{ sh.available_seats }}/{{ sh.total_seats }} seats
+              </span>
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <p class="muted">No shows scheduled in {{ selected_city_name }}. <a href="{{ url_for('movie_detail', movie_id=movie.id, city_id='all') }}" style="color: var(--brand);">Show all cities</a></p>
+  {% endif %}
+</section>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; padding-bottom: 40px;">
+  <section class="panel">
+    <h3 style="margin-top: 0;">Audience Reviews</h3>
+    {% if reviews %}
+      {% for rev in reviews %}
+        <div class="theater-card">
+          <div style="display: flex; justify-content: space-between;">
+            <strong>{{ rev.reviewer_name }}</strong>
+            <span class="rating-pill"><span class="star">&#9733;</span> {{ "%.1f"|format(rev.rating) }}/10</span>
+          </div>
+          <p class="muted" style="margin: 6px 0 0;">{{ rev.comment or "Rated without comment." }}</p>
+        </div>
+      {% endfor %}
+    {% else %}
+      <p class="muted">Be the first to review {{ movie.title }}!</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h3 style="margin-top: 0;">Rate &amp; Review</h3>
+    <form action="{{ url_for('submit_review', movie_id=movie.id) }}" method="post" class="form-grid">
+      <input type="text" name="full_name" placeholder="Your full name" required />
+      <input type="email" name="email" placeholder="Your email" required />
+      <input type="number" name="rating" min="0" max="10" step="0.5" value="9.0" required />
+      <textarea name="comment" rows="3" placeholder="Share your review..."></textarea>
+      <button type="submit" class="btn btn-primary">Submit Review</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

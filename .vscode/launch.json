@@ -1,0 +1,44 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "BookMyShow: Web App (Flask)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}\\main.py",
+      "args": ["--web"],
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "BookMyShow: End-to-End Demo",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}\\main.py",
+      "args": ["--demo"],
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "BookMyShow: Interactive CLI",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}\\main.py",
+      "args": ["--cli"],
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "BookMyShow: Run Pytest (with Live MySQL)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-v"],
+      "env": {
+        "MYSQL_TEST_LIVE": "1"
+      },
+      "console": "integratedTerminal",
+      "justMyCode": true
+    }
+  ]
+}

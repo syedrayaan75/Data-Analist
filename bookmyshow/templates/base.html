@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}BookMyShow Replica{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="brand" href="{{ url_for('home') }}">
+        book<span class="brand-accent">my</span>show
+      </a>
+
+      <div class="nav-controls">
+        <form action="{{ url_for('home') }}" method="get" class="search-form">
+          <input type="text" name="q" value="{{ search_query or '' }}" placeholder="Search movies..." />
+          <button type="submit" class="btn btn-outline">Search</button>
+        </form>
+
+        <form action="{{ url_for('home') }}" method="get">
+          <select name="city_id" onchange="this.form.submit()" aria-label="Select City">
+            <option value="all" {% if not selected_city_id %}selected{% endif %}>All Cities</option>
+            {% for city in nav_cities %}
+              <option value="{{ city.id }}" {% if selected_city_id == city.id %}selected{% endif %}>
+                {{ city.name }}
+              </option>
+            {% endfor %}
+          </select>
+        </form>
+      </div>
+
+      <nav class="nav-links">
+        <a href="{{ url_for('home') }}">Movies</a>
+        <a href="{{ url_for('bookings_list') }}">My Bookings</a>
+        <a href="{{ url_for('admin_dashboard') }}">Admin &amp; Analytics</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-list">
+          {% for category, message in messages %}
+            <div class="flash flash-{{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

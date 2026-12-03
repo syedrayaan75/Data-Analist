@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Select Seats — {{ show.movie_title }}{% endblock %}
+
+{% block content %}
+<div class="panel" style="margin-top: 20px;">
+  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+    <div>
+      <h2 style="margin: 0;">{{ show.movie_title }}</h2>
+      <div class="muted">
+        {{ show.theater_name }} ({{ show.screen_name }} &bull; {{ show.screen_type }}) &bull; {{ show.city_name }} &bull; {{ show.show_time }}
+      </div>
+    </div>
+    <a href="{{ url_for('movie_detail', movie_id=show.movie_id) }}" class="btn btn-outline">&larr; Back to Showtimes</a>
+  </div>
+</div>
+
+<form id="booking-form" action="{{ url_for('book_seats', show_id=show.id) }}" method="post">
+  <div class="seat-layout">
+    <div class="panel">
+      <div class="screen-curve">All eyes this way please &mdash; Screen</div>
+
+      {% for row_label, row_info in seat_rows %}
+        <div class="seat-row">
+          <span class="row-label">{{ row_label }}</span>
+          <span class="row-tier">{{ row_info.tier }} ₹{{ "%.0f"|format(row_info.price) }}</span>
+          {% for seat in row_info.seats %}
+            <button
+              type="button"
+              class="seat-btn tier-{{ seat.seat_tier }} {% if seat.is_booked %}booked{% endif %}"
+              data-seat-id="{{ seat.id }}"
+              data-seat-label="{{ seat.seat_label }}"
+              data-seat-price="{{ seat.price }}"
+              {% if seat.is_booked %}disabled{% endif %}
+            >
+              {{ seat.col_num }}
+            </button>
+          {% endfor %}
+        </div>
+      {% endfor %}
+
+      <div class="legend">
+        <span class="legend-item"><span class="legend-box" style="background: rgba(34,197,94,0.2); border: 1px solid #22c55e;"></span> Silver</span>
+        <span class="legend-item"><span class="legend-box" style="background: rgba(245,158,11,0.2); border: 1px solid #f59e0b;"></span> Gold</span>
+        <span class="legend-item"><span class="legend-box" style="background: rgba(168,85,247,0.2); border: 1px solid #a855f7;"></span> Recliner</span>
+        <span class="legend-item"><span class="legend-box" style="background: #f84464;"></span> Selected</span>
+        <span class="legend-item"><span class="legend-box" style="background: #2b2e3b; border: 1px solid #3f4456;"></span> Booked</span>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <h3 style="margin-top: 0;">Booking Summary</h3>
+      <div id="hidden-seat-inputs"></div>
+
+      <div class="kv-grid">
+        <div>
+          <div class="kv-label">Selected Seats</div>
+          <div class="kv-val" id="selected-labels">None</div>
+        </div>
+        <div>
+          <div class="kv-label">Ticket Subtotal</div>
+          <div class="kv-val" id="subtotal-val">₹0.00</div>
+        </div>
+        <div>
+          <div class="kv-label">Convenience Fee</div>
+          <div class="kv-val" id="fee-val">₹0.00</div>
+        </div>
+        <div>
+          <div class="kv-label">Total Payable</div>
+          <div class="kv-val" id="total-val" style="color: var(--brand);">₹0.00</div>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <input type="text" name="full_name" placeholder="Full Name" required />
+        <input type="email" name="email" placeholder="Email Address" required />
+        <input type="text" name="phone" placeholder="Mobile Number" required />
+        <select name="payment_method" required>
+          {% for method in payment_methods %}
+            <option value="{{ method }}">{{ method }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" id="book-btn" class="btn btn-primary" disabled>
+          Select Seats to Continue
+        </button>
+      </div>
+    </aside>
+  </div>
+</form>
+
+<script>
+  (() => {
+    const selected = new Map();
+    const labelsEl = document.getElementById("selected-labels");
+    const subtotalEl = document.getElementById("subtotal-val");
+    const feeEl = document.getElementById("fee-val");
+    const totalEl = document.getElementById("total-val");
+    const hiddenEl = document.getElementById("hidden-seat-inputs");
+    const bookBtn = document.getElementById("book-btn");
+
+    function renderSummary() {
+      const items = Array.from(selected.values());
+      hiddenEl.innerHTML = "";
+      if (items.length === 0) {
+        labelsEl.textContent = "None";
+        subtotalEl.textContent = "₹0.00";
+        feeEl.textContent = "₹0.00";
+        totalEl.textContent = "₹0.00";
+        bookBtn.disabled = true;
+        bookBtn.textContent = "Select Seats to Continue";
+        return;
+      }
+
+      let subtotal = 0;
+      const labels = [];
+      for (const item of items) {
+        subtotal += item.price;
+        labels.push(item.label);
+        const inp = document.createElement("input");
+        inp.type = "hidden";
+        inp.name = "seat_ids";
+        inp.value = item.id;
+        hiddenEl.appendChild(inp);
+      }
+      const fee = items.length * 28.0 + subtotal * 0.02;
+      const total = subtotal + fee;
+      labelsEl.textContent = labels.join(", ");
+      subtotalEl.textContent = `₹${subtotal.toFixed(2)}`;
+      feeEl.textContent = `₹${fee.toFixed(2)}`;
+      totalEl.textContent = `₹${total.toFixed(2)}`;
+      bookBtn.disabled = false;
+      bookBtn.textContent = `Pay ₹${total.toFixed(2)} & Book (${items.length})`;
+    }
+
+    document.querySelectorAll(".seat-btn:not(.booked)").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.seatId;
+        if (selected.has(id)) {
+          selected.delete(id);
+          btn.classList.remove("selected");
+        } else {
+          if (selected.size >= 10) {
+            alert("Maximum 10 seats allowed per booking.");
+            return;
+          }
+          selected.set(id, {
+            id,
+            label: btn.dataset.seatLabel,
+            price: parseFloat(btn.dataset.seatPrice),
+          });
+          btn.classList.add("selected");
+        }
+        renderSummary();
+      });
+    });
+  })();
+</script>
+{% endblock %}

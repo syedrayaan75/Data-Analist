@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Admin &amp; Analytics — BookMyShow{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div>
+    <h1>Admin &amp; Box Office Analytics</h1>
+    <div class="muted">Live MySQL aggregations, revenue metrics, and catalog management.</div>
+  </div>
+</section>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="muted">Total Confirmed Revenue</div>
+    <div class="kpi-value" style="color: var(--green);">₹{{ "%.2f"|format(analytics.total_revenue) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="muted">Confirmed Bookings</div>
+    <div class="kpi-value">{{ analytics.confirmed_bookings }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="muted">Active Tickets Sold</div>
+    <div class="kpi-value">{{ analytics.tickets_sold }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="muted">Total Bookings (Incl. Cancelled)</div>
+    <div class="kpi-value">{{ analytics.total_bookings }}</div>
+  </div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px;">
+  <section class="panel">
+    <h3 style="margin-top: 0;">Revenue by Movie</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Movie</th>
+          <th>Language</th>
+          <th>Bookings</th>
+          <th>Revenue</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in analytics.movie_revenue %}
+          <tr>
+            <td>{{ row.title }}</td>
+            <td>{{ row.language }}</td>
+            <td>{{ row.bookings_count }}</td>
+            <td>₹{{ "%.2f"|format(row.revenue) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="panel">
+    <h3 style="margin-top: 0;">City Breakdown</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>City</th>
+          <th>Theaters</th>
+          <th>Bookings</th>
+          <th>Revenue</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in analytics.city_stats %}
+          <tr>
+            <td>{{ row.city_name }}</td>
+            <td>{{ row.theater_count }}</td>
+            <td>{{ row.bookings_count }}</td>
+            <td>₹{{ "%.2f"|format(row.revenue) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; padding-bottom: 40px;">
+  <section class="panel">
+    <h3 style="margin-top: 0;">Add New Movie</h3>
+    <form action="{{ url_for('admin_add_movie') }}" method="post" class="form-grid">
+      <input type="text" name="title" placeholder="Movie Title" required />
+      <input type="text" name="language" placeholder="Language (e.g. Hindi, English)" required />
+      <input type="text" name="genre" placeholder="Genre (e.g. Action/Thriller)" required />
+      <input type="text" name="format_type" value="2D" placeholder="Format (2D, IMAX 2D, 3D)" required />
+      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
+        <input type="number" name="duration_mins" value="140" min="1" required />
+        <input type="text" name="certification" value="UA" required />
+        <input type="number" name="release_year" value="2026" min="1901" max="2155" required />
+      </div>
+      <input type="text" name="poster_url" placeholder="Poster Image URL (optional, e.g. /static/posters/...)" />
+      <textarea name="description" rows="2" placeholder="Synopsis"></textarea>
+      <button type="submit" class="btn btn-primary">Add Movie</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h3 style="margin-top: 0;">Schedule Showtime</h3>
+    <form action="{{ url_for('admin_add_show') }}" method="post" class="form-grid">
+      <select name="movie_id" required>
+        {% for m in movies %}
+          <option value="{{ m.id }}">{{ m.title }} ({{ m.language }})</option>
+        {% endfor %}
+      </select>
+      <select name="screen_id" required>
+        {% for s in screens %}
+          <option value="{{ s.id }}">{{ s.city_name }} &mdash; {{ s.theater_name }} ({{ s.name }} / {{ s.screen_type }})</option>
+        {% endfor %}
+      </select>
+      <input type="datetime-local" name="show_time" required />
+      <input type="number" name="base_price" value="320" min="50" step="10" placeholder="Base Price (INR)" required />
+      <button type="submit" class="btn btn-primary">Schedule Show</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

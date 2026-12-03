@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}My Bookings — BookMyShow{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div>
+    <h1>My Bookings &amp; E-Tickets</h1>
+    <div class="muted">View confirmed tickets, refund statuses, or cancel bookings to release seats.</div>
+  </div>
+  <form method="get" action="{{ url_for('bookings_list') }}" class="search-form">
+    <input type="text" name="email" value="{{ filter_email }}" placeholder="Filter by email..." />
+    <button type="submit" class="btn btn-outline">Filter</button>
+    {% if filter_email %}
+      <a href="{{ url_for('bookings_list') }}" class="btn btn-outline">Clear</a>
+    {% endif %}
+  </form>
+</section>
+
+<div class="panel">
+  {% if bookings %}
+    <table>
+      <thead>
+        <tr>
+          <th>Booking Code</th>
+          <th>Movie</th>
+          <th>Theater &amp; City</th>
+          <th>Showtime</th>
+          <th>Seats</th>
+          <th>Total</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in bookings %}
+          <tr>
+            <td><strong><a href="{{ url_for('ticket_detail', booking_code=b.booking_code) }}" style="color: var(--brand);">{{ b.booking_code }}</a></strong></td>
+            <td>{{ b.movie_title }}</td>
+            <td>{{ b.theater_name }} ({{ b.city_name }})</td>
+            <td>{{ b.show_time }}</td>
+            <td>{{ b.seat_summary }}</td>
+            <td>₹{{ "%.2f"|format(b.total_amount) }}</td>
+            <td>
+              <span class="status-pill status-{{ b.status }}">{{ b.status }}</span>
+            </td>
+            <td style="display: flex; gap: 8px;">
+              <a href="{{ url_for('ticket_detail', booking_code=b.booking_code) }}" class="btn btn-outline" style="padding: 5px 10px; font-size: 0.8rem;">Ticket</a>
+              {% if b.status == 'CONFIRMED' %}
+                <form action="{{ url_for('cancel_booking_route', booking_id=b.id) }}" method="post">
+                  <button type="submit" class="btn btn-danger" style="padding: 5px 10px; font-size: 0.8rem;">Cancel</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No bookings found. <a href="{{ url_for('home') }}" style="color: var(--brand);">Browse movies</a> to book your first ticket!</p>
+  {% endif %}
+</div>
+{% endblock %}

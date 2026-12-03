@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bookmyshow-mysql-replica"
+version = "0.2.0"
+description = "Complete BookMyShow replica built with Python, Flask, and MySQL demonstrating connections, programmatic DDL, parameterized CRUD, atomic seat-locking transactions, and error handling."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "flask>=3.0",
+    "mysql-connector-python>=8.0",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "integration: tests requiring a live MySQL server (enable with MYSQL_TEST_LIVE=1)",
+]

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}E-Ticket {{ booking.booking_code }} — BookMyShow{% endblock %}
+
+{% block content %}
+<div class="ticket-card">
+  <div class="ticket-header">
+    <div>
+      <div style="font-size: 0.8rem; text-transform: uppercase; opacity: 0.9;">BookMyShow M-Ticket</div>
+      <h2 style="margin: 4px 0 0;">{{ booking.movie_title }}</h2>
+    </div>
+    <span class="badge" style="font-size: 0.9rem;">{{ booking.booking_code }}</span>
+  </div>
+
+  <div class="ticket-body">
+    <div class="kv-grid">
+      <div>
+        <div class="kv-label">Theater &amp; Screen</div>
+        <div class="kv-val">{{ booking.theater_name }} ({{ booking.screen_name }})</div>
+        <div class="muted">{{ booking.city_name }}</div>
+      </div>
+      <div>
+        <div class="kv-label">Showtime</div>
+        <div class="kv-val">{{ booking.show_time }}</div>
+      </div>
+      <div>
+        <div class="kv-label">Seats</div>
+        <div class="kv-val" style="color: var(--brand);">{{ booking.seat_summary }}</div>
+      </div>
+      <div>
+        <div class="kv-label">Status</div>
+        <div>
+          <span class="status-pill status-{{ booking.status }}">{{ booking.status }}</span>
+          <span class="status-pill status-{{ booking.payment_status }}">{{ booking.payment_status }}</span>
+        </div>
+      </div>
+      <div>
+        <div class="kv-label">Booked By</div>
+        <div class="kv-val">{{ booking.user_name }}</div>
+        <div class="muted">{{ booking.user_email }}</div>
+      </div>
+      <div>
+        <div class="kv-label">Payment</div>
+        <div class="kv-val">{{ booking.payment_method }} &bull; ₹{{ "%.2f"|format(booking.total_amount) }}</div>
+        <div class="muted">Subtotal ₹{{ "%.2f"|format(booking.subtotal) }} + Fee ₹{{ "%.2f"|format(booking.convenience_fee) }}</div>
+        <div class="muted">Ref: {{ booking.transaction_ref }}</div>
+      </div>
+    </div>
+
+    <div style="display: flex; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 16px;">
+      <a href="{{ url_for('home') }}" class="btn btn-primary">Book Another Show</a>
+      <a href="{{ url_for('bookings_list') }}" class="btn btn-outline">All Bookings</a>
+      {% if booking.status == 'CONFIRMED' %}
+        <form action="{{ url_for('cancel_booking_route', booking_id=booking.id) }}" method="post" style="margin-left: auto;">
+          <button type="submit" class="btn btn-danger">Cancel &amp; Refund</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
