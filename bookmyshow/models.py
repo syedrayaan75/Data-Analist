@@ -119,6 +119,8 @@ class Movie:
     poster_gradient: str
     collection_in_mil: float
     poster_url: str = ""
+    director: str = ""
+    cast_list: str = ""
     avg_rating: float | None = None
     review_count: int = 0
 
@@ -137,6 +139,8 @@ class Movie:
             description=str(row["description"]),
             poster_gradient=str(row["poster_gradient"]),
             poster_url=str(row.get("poster_url") or ""),
+            director=str(row.get("director") or ""),
+            cast_list=str(row.get("cast_list") or ""),
             collection_in_mil=_to_float(row.get("collection_in_mil")),
             avg_rating=round(float(avg_val), 1) if avg_val is not None else None,
             review_count=int(row.get("review_count") or 0),
@@ -224,6 +228,12 @@ class BookingDetail:
     payment_status: str
     transaction_ref: str
     created_at: str
+    addons_summary: str = ""
+    addons_total: float = 0.0
+    gst_amount: float = 0.0
+    promo_code: str = ""
+    discount_amount: float = 0.0
+    payment_details: str = ""
 
     @classmethod
     def from_row(cls, row: dict[str, Any]) -> BookingDetail:
@@ -241,14 +251,41 @@ class BookingDetail:
             city_name=str(row.get("city_name") or ""),
             show_time=_to_str(row.get("show_time")),
             seat_summary=str(row["seat_summary"]),
+            addons_summary=str(row.get("addons_summary") or ""),
             subtotal=_to_float(row["subtotal"]),
+            addons_total=_to_float(row.get("addons_total")),
             convenience_fee=_to_float(row["convenience_fee"]),
+            gst_amount=_to_float(row.get("gst_amount")),
+            promo_code=str(row.get("promo_code") or ""),
+            discount_amount=_to_float(row.get("discount_amount")),
             total_amount=_to_float(row["total_amount"]),
             status=str(row["status"]),
             payment_method=str(row.get("payment_method") or ""),
+            payment_details=str(row.get("payment_details") or ""),
             payment_status=str(row.get("payment_status") or ""),
             transaction_ref=str(row.get("transaction_ref") or ""),
             created_at=_to_str(row.get("created_at")),
+        )
+
+
+@dataclass(frozen=True)
+class PromoCode:
+    code: str
+    description: str
+    discount_type: str
+    discount_value: float
+    max_discount: float
+    min_order: float
+
+    @classmethod
+    def from_row(cls, row: dict[str, Any]) -> PromoCode:
+        return cls(
+            code=str(row["code"]),
+            description=str(row["description"]),
+            discount_type=str(row["discount_type"]),
+            discount_value=_to_float(row["discount_value"]),
+            max_discount=_to_float(row["max_discount"]),
+            min_order=_to_float(row["min_order"]),
         )
 
 

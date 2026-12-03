@@ -77,6 +77,8 @@ CREATE TABLE IF NOT EXISTS movies (
     certification VARCHAR(10) NOT NULL DEFAULT 'UA',
     release_year YEAR NOT NULL,
     description TEXT NOT NULL,
+    director VARCHAR(150) NOT NULL DEFAULT '',
+    cast_list VARCHAR(300) NOT NULL DEFAULT '',
     poster_gradient VARCHAR(120) NOT NULL DEFAULT 'linear-gradient(135deg, #e11d48, #1e1b4b)',
     poster_url VARCHAR(500) NOT NULL DEFAULT '',
     collection_in_mil DECIMAL(7, 2) NOT NULL DEFAULT 0.00,
@@ -124,8 +126,13 @@ CREATE TABLE IF NOT EXISTS bookings (
     user_id INT NOT NULL,
     show_id INT NOT NULL,
     seat_summary VARCHAR(255) NOT NULL,
+    addons_summary VARCHAR(255) NOT NULL DEFAULT '',
     subtotal DECIMAL(10, 2) NOT NULL,
+    addons_total DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
     convenience_fee DECIMAL(8, 2) NOT NULL,
+    gst_amount DECIMAL(8, 2) NOT NULL DEFAULT 0.00,
+    promo_code VARCHAR(40) NOT NULL DEFAULT '',
+    discount_amount DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
     total_amount DECIMAL(10, 2) NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'CONFIRMED',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -170,6 +177,7 @@ CREATE TABLE IF NOT EXISTS payments (
     booking_id INT NOT NULL,
     amount DECIMAL(10, 2) NOT NULL,
     payment_method VARCHAR(30) NOT NULL,
+    payment_details VARCHAR(120) NOT NULL DEFAULT '',
     payment_status VARCHAR(20) NOT NULL DEFAULT 'SUCCESS',
     transaction_ref VARCHAR(64) NOT NULL,
     paid_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -202,6 +210,20 @@ CREATE TABLE IF NOT EXISTS reviews (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
 """
 
+CREATE_PROMO_CODES_TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS promo_codes (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    code VARCHAR(40) NOT NULL,
+    description VARCHAR(200) NOT NULL,
+    discount_type VARCHAR(20) NOT NULL DEFAULT 'PERCENT',
+    discount_value DECIMAL(8, 2) NOT NULL,
+    max_discount DECIMAL(8, 2) NOT NULL DEFAULT 150.00,
+    min_order DECIMAL(8, 2) NOT NULL DEFAULT 0.00,
+    is_active TINYINT NOT NULL DEFAULT 1,
+    UNIQUE KEY uq_promo_code (code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+"""
+
 ALL_TABLE_DDL: tuple[tuple[str, str], ...] = (
     ("cities", CREATE_CITIES_TABLE_SQL),
     ("theaters", CREATE_THEATERS_TABLE_SQL),
@@ -214,6 +236,7 @@ ALL_TABLE_DDL: tuple[tuple[str, str], ...] = (
     ("booking_seats", CREATE_BOOKING_SEATS_TABLE_SQL),
     ("payments", CREATE_PAYMENTS_TABLE_SQL),
     ("reviews", CREATE_REVIEWS_TABLE_SQL),
+    ("promo_codes", CREATE_PROMO_CODES_TABLE_SQL),
 )
 
 
@@ -239,19 +262,31 @@ def initialize_database(db: DatabaseManager) -> None:
         )
 
 
+_SCHEMA_MIGRATIONS: tuple[tuple[str, str, str], ...] = (
+    ("movies", "poster_url", "VARCHAR(500) NOT NULL DEFAULT ''"),
+    ("movies", "director", "VARCHAR(150) NOT NULL DEFAULT ''"),
+    ("movies", "cast_list", "VARCHAR(300) NOT NULL DEFAULT ''"),
+    ("bookings", "addons_summary", "VARCHAR(255) NOT NULL DEFAULT ''"),
+    ("bookings", "addons_total", "DECIMAL(10, 2) NOT NULL DEFAULT 0.00"),
+    ("bookings", "gst_amount", "DECIMAL(8, 2) NOT NULL DEFAULT 0.00"),
+    ("bookings", "promo_code", "VARCHAR(40) NOT NULL DEFAULT ''"),
+    ("bookings", "discount_amount", "DECIMAL(10, 2) NOT NULL DEFAULT 0.00"),
+    ("payments", "payment_details", "VARCHAR(120) NOT NULL DEFAULT ''"),
+)
+
+
 def initialize_tables(db: DatabaseManager) -> None:
-    """Create all 11 BookMyShow tables inside a transaction."""
+    """Create all 12 BookMyShow tables and apply idempotent column migrations."""
     with db.transaction() as cur:
         for _, ddl in ALL_TABLE_DDL:
             cur.execute(ddl)
-    try:
-        with db.transaction() as cur:
-            cur.execute(
-                "ALTER TABLE movies ADD COLUMN poster_url VARCHAR(500) NOT NULL DEFAULT ''"
-            )
-    except QueryExecutionError as exc:
-        if "duplicate" not in str(exc).lower():
-            raise
+    for table_name, col_name, col_def in _SCHEMA_MIGRATIONS:
+        try:
+            with db.transaction() as cur:
+                cur.execute(f"ALTER TABLE `{table_name}` ADD COLUMN `{col_name}` {col_def}")
+        except QueryExecutionError as exc:
+            if "duplicate" not in str(exc).lower():
+                raise
 
 
 def drop_tables(db: DatabaseManager) -> None:

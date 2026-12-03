@@ -18,6 +18,7 @@ from bookmyshow.models import (
     City,
     Movie,
     MovieReview,
+    PromoCode,
     SeatAvailability,
     ShowDetail,
     Theater,
@@ -27,6 +28,34 @@ from bookmyshow.models import (
 ALLOWED_PAYMENT_METHODS = frozenset({"UPI", "CARD", "NETBANKING", "WALLET"})
 ALLOWED_FORMATS = frozenset({"2D", "3D", "IMAX 2D", "IMAX 3D", "4DX"})
 ALLOWED_CERTIFICATIONS = frozenset({"U", "UA", "A", "S"})
+
+FOOD_COMBOS: tuple[dict[str, Any], ...] = (
+    {
+        "id": "popcorn_pepsi",
+        "name": "Large Salted Popcorn + Pepsi Combo",
+        "price": 290.0,
+        "tag": "Bestseller",
+    },
+    {
+        "id": "caramel_tub",
+        "name": "Caramel Popcorn Tub (Regular)",
+        "price": 240.0,
+        "tag": "Sweet",
+    },
+    {
+        "id": "nachos_dip",
+        "name": "Crispy Nachos + Warm Cheese Dip",
+        "price": 210.0,
+        "tag": "Snack",
+    },
+    {
+        "id": "cold_coffee",
+        "name": "Belgian Cold Coffee (350ml)",
+        "price": 160.0,
+        "tag": "Beverage",
+    },
+)
+_FOOD_COMBO_MAP = {item["id"]: item for item in FOOD_COMBOS}
 
 
 def _validate_non_empty(value: str, field_name: str) -> str:
@@ -107,6 +136,8 @@ class BookMyShowRepository:
             "certification",
             "release_year",
             "description",
+            "director",
+            "cast_list",
             "poster_gradient",
             "poster_url",
             "collection_in_mil",
@@ -239,6 +270,8 @@ class BookMyShowRepository:
         certification: str = "UA",
         release_year: int = 2026,
         description: str = "Now showing in cinemas near you.",
+        director: str = "",
+        cast_list: str = "",
         poster_gradient: str = "linear-gradient(135deg, #e11d48, #1e1b4b)",
         poster_url: str = "",
         collection_in_mil: float = 0.0,
@@ -254,6 +287,8 @@ class BookMyShowRepository:
             _validate_non_empty(certification, "certification"),
             _validate_release_year(release_year),
             _validate_non_empty(description, "description"),
+            director.strip(),
+            cast_list.strip(),
             _validate_non_empty(poster_gradient, "poster_gradient"),
             poster_url.strip(),
             round(float(collection_in_mil), 2),
@@ -261,8 +296,8 @@ class BookMyShowRepository:
         sql = (
             "INSERT INTO movies "
             "(title, language, genre, format_type, duration_mins, certification, "
-            "release_year, description, poster_gradient, poster_url, collection_in_mil) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+            "release_year, description, director, cast_list, poster_gradient, poster_url, collection_in_mil) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
         )
         with self.db.transaction() as cur:
             cur.execute(sql, params)
@@ -272,14 +307,14 @@ class BookMyShowRepository:
         sql = (
             "SELECT m.id, m.title, m.language, m.genre, m.format_type, "
             "m.duration_mins, m.certification, m.release_year, m.description, "
-            "m.poster_gradient, m.poster_url, m.collection_in_mil, "
+            "m.director, m.cast_list, m.poster_gradient, m.poster_url, m.collection_in_mil, "
             "AVG(r.rating) AS avg_rating, COUNT(r.id) AS review_count "
             "FROM movies m "
             "LEFT JOIN reviews r ON m.id = r.movie_id "
             "WHERE m.id = %s "
             "GROUP BY m.id, m.title, m.language, m.genre, m.format_type, "
             "m.duration_mins, m.certification, m.release_year, m.description, "
-            "m.poster_gradient, m.poster_url, m.collection_in_mil"
+            "m.director, m.cast_list, m.poster_gradient, m.poster_url, m.collection_in_mil"
         )
         with self.db.cursor(dictionary=True) as cur:
             cur.execute(sql, (movie_id,))
@@ -334,14 +369,14 @@ class BookMyShowRepository:
         sql = (
             "SELECT m.id, m.title, m.language, m.genre, m.format_type, "
             "m.duration_mins, m.certification, m.release_year, m.description, "
-            "m.poster_gradient, m.poster_url, m.collection_in_mil, "
+            "m.director, m.cast_list, m.poster_gradient, m.poster_url, m.collection_in_mil, "
             "AVG(r.rating) AS avg_rating, COUNT(r.id) AS review_count "
             "FROM movies m "
             "LEFT JOIN reviews r ON m.id = r.movie_id "
             f"{where_clause}"
             "GROUP BY m.id, m.title, m.language, m.genre, m.format_type, "
             "m.duration_mins, m.certification, m.release_year, m.description, "
-            "m.poster_gradient, m.poster_url, m.collection_in_mil "
+            "m.director, m.cast_list, m.poster_gradient, m.poster_url, m.collection_in_mil "
             "ORDER BY avg_rating DESC, m.release_year DESC, m.title ASC "
             "LIMIT %s OFFSET %s"
         )
@@ -356,7 +391,7 @@ class BookMyShowRepository:
                 continue
             if key in {"title", "language", "genre", "format_type", "certification", "description", "poster_gradient"}:
                 cleaned[key] = _validate_non_empty(str(value), key)
-            elif key == "poster_url":
+            elif key in {"poster_url", "director", "cast_list"}:
                 cleaned[key] = str(value).strip()
             elif key == "duration_mins":
                 cleaned[key] = _validate_positive_int(int(value), key)
@@ -531,6 +566,99 @@ class BookMyShowRepository:
             return [User.from_row(row) for row in cur.fetchall()]
 
     # ------------------------------------------------------------------
+    # Promo Codes & Food Combos
+    # ------------------------------------------------------------------
+    def list_food_combos(self) -> tuple[dict[str, Any], ...]:
+        return FOOD_COMBOS
+
+    def create_promo_code(
+        self,
+        *,
+        code: str,
+        description: str,
+        discount_type: str,
+        discount_value: float,
+        max_discount: float = 150.0,
+        min_order: float = 0.0,
+    ) -> int:
+        cleaned_code = _validate_non_empty(code, "code").upper()
+        dtype = discount_type.strip().upper()
+        if dtype not in {"PERCENT", "FLAT"}:
+            raise ValueError(f"Unsupported discount_type {discount_type!r}")
+        params = (
+            cleaned_code,
+            _validate_non_empty(description, "description"),
+            dtype,
+            _validate_positive_float(discount_value, "discount_value"),
+            max(0.0, round(float(max_discount), 2)),
+            max(0.0, round(float(min_order), 2)),
+        )
+        with self.db.transaction() as cur:
+            cur.execute(
+                "INSERT INTO promo_codes "
+                "(code, description, discount_type, discount_value, max_discount, min_order, is_active) "
+                "VALUES (%s, %s, %s, %s, %s, %s, 1)",
+                params,
+            )
+            return int(cur.lastrowid)
+
+    def list_promo_codes(self) -> list[PromoCode]:
+        with self.db.cursor(dictionary=True) as cur:
+            cur.execute(
+                "SELECT code, description, discount_type, discount_value, max_discount, min_order "
+                "FROM promo_codes WHERE is_active = 1 ORDER BY code ASC"
+            )
+            return [PromoCode.from_row(row) for row in cur.fetchall()]
+
+    @staticmethod
+    def _compute_promo_discount(promo: PromoCode, eligible_amount: float) -> float:
+        if eligible_amount < promo.min_order:
+            raise ValueError(
+                f"Promo code {promo.code} requires minimum order ₹{promo.min_order:.0f}"
+            )
+        if promo.discount_type == "PERCENT":
+            raw_disc = eligible_amount * (promo.discount_value / 100.0)
+            return round(min(raw_disc, promo.max_discount, eligible_amount), 2)
+        return round(min(promo.discount_value, eligible_amount), 2)
+
+    def validate_promo_code(
+        self, code: str, eligible_amount: float
+    ) -> tuple[PromoCode, float]:
+        cleaned = _validate_non_empty(code, "promo_code").upper()
+        with self.db.cursor(dictionary=True) as cur:
+            cur.execute(
+                "SELECT code, description, discount_type, discount_value, max_discount, min_order "
+                "FROM promo_codes WHERE code = %s AND is_active = 1",
+                (cleaned,),
+            )
+            row = cur.fetchone()
+        if row is None:
+            raise ValueError(f"Invalid or expired promo code: {cleaned}")
+        promo = PromoCode.from_row(row)
+        return promo, self._compute_promo_discount(promo, eligible_amount)
+
+    @staticmethod
+    def _resolve_addons(
+        addons: dict[str, int] | None,
+    ) -> tuple[str, float]:
+        if not addons:
+            return "", 0.0
+        parts: list[str] = []
+        total = 0.0
+        for item_id, qty in addons.items():
+            count = int(qty)
+            if count <= 0:
+                continue
+            combo = _FOOD_COMBO_MAP.get(item_id)
+            if combo is None:
+                raise ValueError(f"Unknown food combo {item_id!r}")
+            if count > 10:
+                raise ValueError(f"Quantity for {combo['name']} cannot exceed 10")
+            parts.append(f"{count}x {combo['name']}")
+            total += float(combo["price"]) * count
+        return ", ".join(parts), round(total, 2)
+
+    # ------------------------------------------------------------------
     # Atomic Ticket Booking & Cancellation Transactions
     # ------------------------------------------------------------------
     def create_booking(
@@ -540,8 +668,11 @@ class BookMyShowRepository:
         show_id: int,
         seat_ids: Sequence[int],
         payment_method: str = "UPI",
+        payment_details: str = "",
+        addons: dict[str, int] | None = None,
+        promo_code: str = "",
     ) -> BookingDetail:
-        """Atomically book seats, calculate fees, and record payment in one transaction."""
+        """Atomically book seats, F&B combos, promo discount, GST, and payment."""
         unique_seat_ids = sorted({int(sid) for sid in seat_ids})
         if not unique_seat_ids:
             raise ValueError("Select at least one seat to book")
@@ -554,6 +685,10 @@ class BookMyShowRepository:
                 f"Unsupported payment method {payment_method!r}; "
                 f"expected one of {sorted(ALLOWED_PAYMENT_METHODS)}"
             )
+
+        addons_summary, addons_total = self._resolve_addons(addons)
+        cleaned_promo = promo_code.strip().upper()
+        cleaned_details = payment_details.strip()[:120] or method
 
         booking_code = f"BMS-{uuid.uuid4().hex[:8].upper()}"
         tx_ref = f"TXN-{uuid.uuid4().hex[:12].upper()}"
@@ -605,7 +740,7 @@ class BookMyShowRepository:
                         "One or more selected seats have already been booked"
                     )
 
-                # 5. Compute prices & summary
+                # 5. Compute seat prices, F&B, convenience fee, GST, and promo discount
                 seat_prices: list[tuple[int, float]] = []
                 labels: list[str] = []
                 subtotal = 0.0
@@ -617,21 +752,53 @@ class BookMyShowRepository:
 
                 subtotal = round(subtotal, 2)
                 convenience_fee = round(len(seat_prices) * 28.0 + subtotal * 0.02, 2)
-                total_amount = round(subtotal + convenience_fee, 2)
+                gst_amount = round(convenience_fee * 0.18, 2)
+
+                discount_amount = 0.0
+                applied_promo = ""
+                if cleaned_promo:
+                    cur.execute(
+                        "SELECT code, description, discount_type, discount_value, max_discount, min_order "
+                        "FROM promo_codes WHERE code = %s AND is_active = 1",
+                        (cleaned_promo,),
+                    )
+                    promo_row = cur.fetchone()
+                    if promo_row is None:
+                        raise ValueError(f"Invalid or expired promo code: {cleaned_promo}")
+                    promo = PromoCode.from_row(promo_row)
+                    discount_amount = self._compute_promo_discount(
+                        promo, round(subtotal + addons_total, 2)
+                    )
+                    applied_promo = promo.code
+
+                total_amount = max(
+                    0.0,
+                    round(
+                        subtotal + addons_total + convenience_fee + gst_amount - discount_amount,
+                        2,
+                    ),
+                )
                 seat_summary = ", ".join(labels)
 
                 # 6. Insert booking + booking_seats + payment atomically
                 cur.execute(
                     "INSERT INTO bookings "
-                    "(booking_code, user_id, show_id, seat_summary, subtotal, convenience_fee, total_amount, status) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, 'CONFIRMED')",
+                    "(booking_code, user_id, show_id, seat_summary, addons_summary, "
+                    "subtotal, addons_total, convenience_fee, gst_amount, promo_code, "
+                    "discount_amount, total_amount, status) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'CONFIRMED')",
                     (
                         booking_code,
                         user_id,
                         show_id,
                         seat_summary,
+                        addons_summary,
                         subtotal,
+                        addons_total,
                         convenience_fee,
+                        gst_amount,
+                        applied_promo,
+                        discount_amount,
                         total_amount,
                     ),
                 )
@@ -643,9 +810,10 @@ class BookMyShowRepository:
                     [(booking_id, show_id, sid, price) for sid, price in seat_prices],
                 )
                 cur.execute(
-                    "INSERT INTO payments (booking_id, amount, payment_method, payment_status, transaction_ref) "
-                    "VALUES (%s, %s, %s, 'SUCCESS', %s)",
-                    (booking_id, total_amount, method, tx_ref),
+                    "INSERT INTO payments "
+                    "(booking_id, amount, payment_method, payment_details, payment_status, transaction_ref) "
+                    "VALUES (%s, %s, %s, %s, 'SUCCESS', %s)",
+                    (booking_id, total_amount, method, cleaned_details, tx_ref),
                 )
         except QueryExecutionError as exc:
             if "uq_show_seat" in str(exc) or "UNIQUE constraint failed" in str(exc):
@@ -692,8 +860,9 @@ class BookMyShowRepository:
             "SELECT b.id, b.booking_code, b.user_id, u.full_name AS user_name, u.email AS user_email, "
             "b.show_id, sh.movie_id, m.title AS movie_title, "
             "th.name AS theater_name, sc.name AS screen_name, c.name AS city_name, "
-            "sh.show_time, b.seat_summary, b.subtotal, b.convenience_fee, b.total_amount, "
-            "b.status, p.payment_method, p.payment_status, p.transaction_ref, b.created_at "
+            "sh.show_time, b.seat_summary, b.addons_summary, b.subtotal, b.addons_total, "
+            "b.convenience_fee, b.gst_amount, b.promo_code, b.discount_amount, b.total_amount, "
+            "b.status, p.payment_method, p.payment_details, p.payment_status, p.transaction_ref, b.created_at "
             "FROM bookings b "
             "INNER JOIN users u ON b.user_id = u.id "
             "INNER JOIN shows sh ON b.show_id = sh.id "

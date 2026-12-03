@@ -70,6 +70,8 @@ SAMPLE_MOVIES: tuple[dict[str, object], ...] = (
         "certification": "UA",
         "release_year": 2010,
         "description": "A thief who steals corporate secrets through dream-sharing technology is tasked with planting an idea into the mind of a CEO.",
+        "director": "Christopher Nolan",
+        "cast_list": "Leonardo DiCaprio, Joseph Gordon-Levitt, Elliot Page, Tom Hardy",
         "poster_gradient": "linear-gradient(135deg, #0f172a 0%, #1d4ed8 55%, #dc2626 100%)",
         "poster_url": "/static/posters/inception.jpg",
         "collection_in_mil": 292.60,
@@ -83,6 +85,8 @@ SAMPLE_MOVIES: tuple[dict[str, object], ...] = (
         "certification": "UA",
         "release_year": 2014,
         "description": "When Earth becomes uninhabitable, a team of explorers travels through a wormhole in search of a new home for humanity.",
+        "director": "Christopher Nolan",
+        "cast_list": "Matthew McConaughey, Anne Hathaway, Jessica Chastain, Michael Caine",
         "poster_gradient": "linear-gradient(135deg, #090d16 0%, #312e81 55%, #f59e0b 100%)",
         "poster_url": "/static/posters/interstellar.jpg",
         "collection_in_mil": 203.20,
@@ -96,6 +100,8 @@ SAMPLE_MOVIES: tuple[dict[str, object], ...] = (
         "certification": "UA",
         "release_year": 2008,
         "description": "Batman faces his greatest psychological and physical test when the Joker unleashes chaos on Gotham City.",
+        "director": "Christopher Nolan",
+        "cast_list": "Christian Bale, Heath Ledger, Aaron Eckhart, Gary Oldman",
         "poster_gradient": "linear-gradient(135deg, #111827 0%, #374151 50%, #e11d48 100%)",
         "poster_url": "/static/posters/the-dark-knight.jpg",
         "collection_in_mil": 534.90,
@@ -109,6 +115,8 @@ SAMPLE_MOVIES: tuple[dict[str, object], ...] = (
         "certification": "UA",
         "release_year": 2009,
         "description": "Two friends search for their long-lost college buddy who inspired them to think differently about life and learning.",
+        "director": "Rajkumar Hirani",
+        "cast_list": "Aamir Khan, R. Madhavan, Sharman Joshi, Kareena Kapoor",
         "poster_gradient": "linear-gradient(135deg, #7c2d12 0%, #ea580c 55%, #facc15 100%)",
         "poster_url": "/static/posters/3-idiots.jpg",
         "collection_in_mil": 90.00,
@@ -122,6 +130,8 @@ SAMPLE_MOVIES: tuple[dict[str, object], ...] = (
         "certification": "UA",
         "release_year": 2022,
         "description": "A fearless revolutionary and an officer in the British force forge an unlikely bond while fighting for freedom.",
+        "director": "S. S. Rajamouli",
+        "cast_list": "N. T. Rama Rao Jr., Ram Charan, Alia Bhatt, Ajay Devgn",
         "poster_gradient": "linear-gradient(135deg, #450a0a 0%, #b91c1c 55%, #f97316 100%)",
         "poster_url": "/static/posters/rrr.jpg",
         "collection_in_mil": 160.00,
@@ -135,6 +145,8 @@ SAMPLE_MOVIES: tuple[dict[str, object], ...] = (
         "certification": "UA",
         "release_year": 2022,
         "description": "A black-ops investigator uncovers a masked syndicate during a high-stakes narcotics investigation.",
+        "director": "Lokesh Kanagaraj",
+        "cast_list": "Kamal Haasan, Vijay Sethupathi, Fahadh Faasil, Suriya",
         "poster_gradient": "linear-gradient(135deg, #18181b 0%, #7f1d1d 55%, #fbbf24 100%)",
         "poster_url": "/static/posters/vikram.jpg",
         "collection_in_mil": 62.00,
@@ -148,6 +160,8 @@ SAMPLE_MOVIES: tuple[dict[str, object], ...] = (
         "certification": "UA",
         "release_year": 2022,
         "description": "Conflict erupts between villagers and forest authorities as ancient folklore and spiritual traditions awaken.",
+        "director": "Rishab Shetty",
+        "cast_list": "Rishab Shetty, Sapthami Gowda, Kishore, Achyuth Kumar",
         "poster_gradient": "linear-gradient(135deg, #064e3b 0%, #166534 55%, #f59e0b 100%)",
         "poster_url": "/static/posters/kantara.jpg",
         "collection_in_mil": 55.00,
@@ -161,6 +175,8 @@ SAMPLE_MOVIES: tuple[dict[str, object], ...] = (
         "certification": "UA",
         "release_year": 2024,
         "description": "Paul Atreides unites with Chani and the Fremen while seeking revenge against the conspirators who destroyed his family.",
+        "director": "Denis Villeneuve",
+        "cast_list": "Timothee Chalamet, Zendaya, Rebecca Ferguson, Javier Bardem",
         "poster_gradient": "linear-gradient(135deg, #451a03 0%, #b45309 55%, #fde047 100%)",
         "poster_url": "/static/posters/dune-part-two.jpg",
         "collection_in_mil": 714.40,
@@ -175,15 +191,64 @@ SAMPLE_USERS: tuple[tuple[str, str, str], ...] = (
 )
 
 
+SAMPLE_PROMOS: tuple[dict[str, object], ...] = (
+    {
+        "code": "BMSFIRST",
+        "description": "20% off up to ₹150 on your booking",
+        "discount_type": "PERCENT",
+        "discount_value": 20.0,
+        "max_discount": 150.0,
+        "min_order": 200.0,
+    },
+    {
+        "code": "WEEKEND100",
+        "description": "Flat ₹100 off on orders ₹500 or above",
+        "discount_type": "FLAT",
+        "discount_value": 100.0,
+        "max_discount": 100.0,
+        "min_order": 500.0,
+    },
+    {
+        "code": "MOVIELOVER",
+        "description": "15% off up to ₹120 on tickets & combos",
+        "discount_type": "PERCENT",
+        "discount_value": 15.0,
+        "max_discount": 120.0,
+        "min_order": 150.0,
+    },
+)
+
+
+def _sync_promo_codes(repo: BookMyShowRepository) -> int:
+    existing = {p.code for p in repo.list_promo_codes()}
+    created = 0
+    for promo in SAMPLE_PROMOS:
+        if promo["code"] not in existing:
+            repo.create_promo_code(**promo)  # type: ignore[arg-type]
+            created += 1
+    return created
+
+
 def seed_sample_data(repo: BookMyShowRepository) -> dict[str, int]:
-    """Populate cities, theaters, screens/seats, movies, shows, users, bookings, and reviews."""
+    """Populate cities, theaters, screens/seats, movies, shows, promos, users, bookings, and reviews."""
+    _sync_promo_codes(repo)
     existing_movies = repo.list_movies(limit=100)
     if repo.list_cities() or existing_movies:
-        # Backfill poster_url on previously seeded movies if empty
-        poster_map = {str(m["title"]): str(m["poster_url"]) for m in SAMPLE_MOVIES}
+        # Backfill poster_url, director, cast_list on previously seeded movies if empty
+        movie_meta = {str(m["title"]): m for m in SAMPLE_MOVIES}
         for movie in existing_movies:
-            if not movie.poster_url and movie.title in poster_map:
-                repo.update_movie(movie.id, poster_url=poster_map[movie.title])
+            meta = movie_meta.get(movie.title)
+            if not meta:
+                continue
+            updates: dict[str, object] = {}
+            if not movie.poster_url:
+                updates["poster_url"] = str(meta["poster_url"])
+            if not movie.director:
+                updates["director"] = str(meta["director"])
+            if not movie.cast_list:
+                updates["cast_list"] = str(meta["cast_list"])
+            if updates:
+                repo.update_movie(movie.id, **updates)
         return {
             "cities": 0,
             "theaters": 0,

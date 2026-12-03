@@ -336,6 +336,48 @@ def test_atomic_booking_double_booking_conflict_and_cancellation(
     assert rebooked.status == "CONFIRMED"
 
 
+def test_addons_gst_promo_and_masked_payment(
+    repo: BookMyShowRepository,
+) -> None:
+    seed_sample_data(repo)
+    movie = repo.list_movies(search="Inception")[0]
+    show = repo.list_shows_for_movie(movie.id)[0]
+    _, seats = repo.get_seat_map(show.id)
+    free_seats = [s for s in seats if not s.is_booked]
+    chosen = [free_seats[0].id, free_seats[1].id]
+
+    user = repo.get_or_create_user("Combo Buyer", "combo@bms.local", "+91-9888877777")
+    booking = repo.create_booking(
+        user_id=user.id,
+        show_id=show.id,
+        seat_ids=chosen,
+        payment_method="CARD",
+        payment_details="Card (•••• 4242)",
+        addons={"popcorn_pepsi": 2},
+        promo_code="BMSFIRST",
+    )
+    assert booking.addons_total == 580.0
+    assert "2x Large Salted Popcorn + Pepsi Combo" in booking.addons_summary
+    assert booking.gst_amount == round(booking.convenience_fee * 0.18, 2)
+    assert booking.promo_code == "BMSFIRST"
+    assert booking.discount_amount == 150.0
+    assert booking.payment_details == "Card (•••• 4242)"
+    expected_total = round(
+        booking.subtotal
+        + booking.addons_total
+        + booking.convenience_fee
+        + booking.gst_amount
+        - booking.discount_amount,
+        2,
+    )
+    assert booking.total_amount == expected_total
+
+    with pytest.raises(ValueError, match="Invalid or expired promo code"):
+        repo.validate_promo_code("NOPE999", 500.0)
+    with pytest.raises(ValueError, match="minimum order"):
+        repo.validate_promo_code("WEEKEND100", 300.0)
+
+
 def test_flask_web_app_full_user_journey(db: DatabaseManager) -> None:
     app = create_app(db, auto_init_seed=True)
     app.config["TESTING"] = True
@@ -371,9 +413,21 @@ def test_flask_web_app_full_user_journey(db: DatabaseManager) -> None:
     assert rev_resp.status_code == 200
     assert b"Awesome IMAX show!" in rev_resp.data
 
-    # Seat map & JSON API booking
+    # Seat map, promo API & HTML checkout with card masking
     show = repo.list_shows_for_movie(movie.id)[0]
-    assert client.get(f"/shows/{show.id}/seats").status_code == 200
+    seat_page = client.get(f"/shows/{show.id}/seats")
+    assert seat_page.status_code == 200
+    assert b"Auto-Pick Best Seats" in seat_page.data
+    assert b"Grab a Bite!" in seat_page.data
+    assert b"BMSFIRST" in seat_page.data
+
+    promo_ok = client.post(
+        "/api/promo/validate",
+        json={"code": "BMSFIRST", "eligible_amount": 500},
+    )
+    assert promo_ok.status_code == 200
+    assert promo_ok.get_json()["discount"] == 100.0
+
     seats_json = client.get(f"/api/shows/{show.id}/seats").get_json()
     free_ids = [s["id"] for s in seats_json["seats"] if not s["is_booked"]][:2]
 
@@ -386,6 +440,9 @@ def test_flask_web_app_full_user_journey(db: DatabaseManager) -> None:
             "show_id": show.id,
             "seat_ids": free_ids,
             "payment_method": "CARD",
+            "payment_details": "Card (•••• 4242)",
+            "addons": {"nachos_dip": 1},
+            "promo_code": "BMSFIRST",
         },
     )
     assert api_resp.status_code == 201
@@ -406,8 +463,12 @@ def test_flask_web_app_full_user_journey(db: DatabaseManager) -> None:
     )
     assert dup_resp.status_code == 409
 
-    # Ticket page, bookings list, cancel & admin dashboard
-    assert client.get(f"/bookings/{booking_code}").status_code == 200
+    # Ticket page with QR SVG & itemized bill, bookings list, cancel & admin dashboard
+    ticket_page = client.get(f"/bookings/{booking_code}")
+    assert ticket_page.status_code == 200
+    assert b"Ticket QR Code" in ticket_page.data
+    assert b"Crispy Nachos" in ticket_page.data
+    assert b"Integrated GST" in ticket_page.data
     assert client.get("/bookings").status_code == 200
     cancel_resp = client.post(f"/bookings/{booking_id}/cancel", follow_redirects=True)
     assert b"REFUNDED" in cancel_resp.data

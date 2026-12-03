@@ -2,10 +2,42 @@
 {% block title %}BookMyShow — Movies in {{ selected_city_name }}{% endblock %}
 
 {% block content %}
+{% if spotlight_movies %}
+  {% set hero_movie = spotlight_movies[0] %}
+  <section class="spotlight-banner" style="background: {{ hero_movie.poster_gradient }};">
+    {% if hero_movie.poster_url %}
+      <img class="spotlight-bg" src="{{ hero_movie.poster_url }}" alt="" />
+    {% endif %}
+    <div class="spotlight-content">
+      <div style="max-width: 620px;">
+        <span class="badge" style="background: var(--brand);">NOW SHOWING IN {{ selected_city_name|upper }}</span>
+        <h2 style="margin: 10px 0 6px; font-size: 1.75rem;">{{ hero_movie.title }}</h2>
+        <div class="muted" style="margin-bottom: 10px;">
+          {{ hero_movie.language }} &bull; {{ hero_movie.genre }} &bull; {{ hero_movie.format_type }}
+          {% if hero_movie.avg_rating is not none %}
+            &bull; <span class="star">&#9733;</span> {{ "%.1f"|format(hero_movie.avg_rating) }}/10
+          {% endif %}
+        </div>
+        <p class="muted" style="margin: 0 0 14px; font-size: 0.92rem;">{{ hero_movie.description }}</p>
+        <a href="{{ url_for('movie_detail', movie_id=hero_movie.id) }}" class="btn btn-primary">Book Tickets Now</a>
+      </div>
+      <div class="spotlight-thumbs">
+        {% for sp in spotlight_movies %}
+          {% if sp.poster_url %}
+            <a href="{{ url_for('movie_detail', movie_id=sp.id) }}" title="{{ sp.title }}">
+              <img class="spotlight-thumb" src="{{ sp.poster_url }}" alt="{{ sp.title }}" />
+            </a>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+{% endif %}
+
 <section class="hero">
   <div>
-    <h1>Movies in {{ selected_city_name }}</h1>
-    <div class="muted">Browse live showtimes, pick your seats, and get instant e-tickets powered by MySQL.</div>
+    <h1>Recommended Movies in {{ selected_city_name }}</h1>
+    <div class="muted">Live showtimes, interactive recliner/gold/silver seat maps, F&amp;B combos &amp; instant M-Tickets.</div>
   </div>
   <a href="{{ url_for('bookings_list') }}" class="btn btn-outline">View My Tickets</a>
 </section>

@@ -30,6 +30,31 @@ from bookmyshow.schema import initialize_database, initialize_tables
 from bookmyshow.seed import seed_sample_data
 
 
+def _extract_masked_payment_details(method: str, form: Any) -> str:
+    upper = method.strip().upper()
+    if upper == "UPI":
+        upi_id = str(form.get("upi_id", "")).strip()
+        if upi_id and "@" not in upi_id:
+            raise ValueError("Enter a valid UPI ID (e.g. name@okaxis)")
+        return f"UPI ({upi_id or 'Instant QR'})"
+    if upper == "CARD":
+        digits = "".join(ch for ch in str(form.get("card_number", "")) if ch.isdigit())
+        if len(digits) < 12:
+            raise ValueError("Enter a valid 12-16 digit card number")
+        expiry = str(form.get("card_expiry", "")).strip()
+        cvv = "".join(ch for ch in str(form.get("card_cvv", "")) if ch.isdigit())
+        if not expiry or len(cvv) < 3:
+            raise ValueError("Enter valid card expiry and CVV")
+        return f"Card (•••• {digits[-4:]})"
+    if upper == "NETBANKING":
+        bank = str(form.get("bank_name", "")).strip() or "HDFC Bank"
+        return f"NetBanking ({bank})"
+    if upper == "WALLET":
+        wallet = str(form.get("wallet_name", "")).strip() or "Paytm Wallet"
+        return f"Wallet ({wallet})"
+    return upper
+
+
 def create_app(
     db: DatabaseManager | None = None,
     *,
@@ -108,6 +133,7 @@ def create_app(
         return render_template(
             "home.html",
             movies=movies,
+            spotlight_movies=movies[:3],
             filters=filters,
             active_language=language or "",
             active_genre=genre or "",
@@ -177,10 +203,29 @@ def create_app(
             rows[seat.row_label]["price"] = seat.price
             rows[seat.row_label]["seats"].append(seat)
 
+        tier_order = ("RECLINER", "GOLD", "SILVER")
+        tier_sections: list[dict[str, Any]] = []
+        for tier_name in tier_order:
+            matching_rows = [
+                (label, info)
+                for label, info in sorted(rows.items(), reverse=True)
+                if info["tier"] == tier_name
+            ]
+            if matching_rows:
+                tier_sections.append(
+                    {
+                        "tier": tier_name,
+                        "price": matching_rows[0][1]["price"],
+                        "rows": matching_rows,
+                    }
+                )
+
         return render_template(
             "seat_map.html",
             show=show,
-            seat_rows=sorted(rows.items()),
+            tier_sections=tier_sections,
+            food_combos=repo.list_food_combos(),
+            promo_codes=repo.list_promo_codes(),
             payment_methods=sorted(ALLOWED_PAYMENT_METHODS),
         )
 
@@ -191,15 +236,30 @@ def create_app(
         email = request.form.get("email", "").strip()
         phone = request.form.get("phone", "").strip()
         payment_method = request.form.get("payment_method", "UPI").strip()
+        promo_code = request.form.get("promo_code", "").strip()
+
+        addons: dict[str, int] = {}
+        for combo in repo.list_food_combos():
+            qty_raw = request.form.get(f"addon_{combo['id']}", "0").strip()
+            try:
+                qty = int(qty_raw or "0")
+            except ValueError:
+                qty = 0
+            if qty > 0:
+                addons[str(combo["id"])] = qty
 
         try:
             seat_ids = [int(s) for s in seat_ids_raw]
+            payment_details = _extract_masked_payment_details(payment_method, request.form)
             user = repo.get_or_create_user(full_name, email, phone)
             booking = repo.create_booking(
                 user_id=user.id,
                 show_id=show_id,
                 seat_ids=seat_ids,
                 payment_method=payment_method,
+                payment_details=payment_details,
+                addons=addons,
+                promo_code=promo_code,
             )
             flash(
                 f"Booking confirmed! Ticket code: {booking.booking_code}",
@@ -265,6 +325,8 @@ def create_app(
                 certification=request.form.get("certification", "UA"),
                 release_year=int(request.form.get("release_year", "2026")),
                 description=request.form.get("description", "Now showing in cinemas."),
+                director=request.form.get("director", ""),
+                cast_list=request.form.get("cast_list", ""),
                 poster_url=request.form.get("poster_url", ""),
             )
             flash(f"Added movie (ID {movie_id}).", "success")
@@ -321,6 +383,25 @@ def create_app(
             }
         )
 
+    @app.post("/api/promo/validate")
+    def api_validate_promo() -> Any:
+        payload = request.get_json(silent=True) or {}
+        try:
+            promo, discount = repo.validate_promo_code(
+                str(payload.get("code", "")),
+                float(payload.get("eligible_amount", 0.0)),
+            )
+            return jsonify(
+                {
+                    "valid": True,
+                    "code": promo.code,
+                    "description": promo.description,
+                    "discount": discount,
+                }
+            )
+        except ValueError as exc:
+            return jsonify({"valid": False, "error": str(exc)}), 400
+
     @app.post("/api/bookings")
     def api_create_booking() -> Any:
         payload = request.get_json(silent=True) or {}
@@ -335,6 +416,9 @@ def create_app(
                 show_id=int(payload.get("show_id", 0)),
                 seat_ids=payload.get("seat_ids", []),
                 payment_method=str(payload.get("payment_method", "UPI")),
+                payment_details=str(payload.get("payment_details", "")),
+                addons=payload.get("addons") or None,
+                promo_code=str(payload.get("promo_code", "")),
             )
             return jsonify(booking.__dict__), 201
         except ConflictError as exc:

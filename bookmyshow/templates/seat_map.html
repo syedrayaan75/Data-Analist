@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Select Seats — {{ show.movie_title }}{% endblock %}
+{% block title %}Select Seats &amp; Pay — {{ show.movie_title }}{% endblock %}
 
 {% block content %}
 <div class="panel" style="margin-top: 20px;">
@@ -10,79 +10,190 @@
         {{ show.theater_name }} ({{ show.screen_name }} &bull; {{ show.screen_type }}) &bull; {{ show.city_name }} &bull; {{ show.show_time }}
       </div>
     </div>
-    <a href="{{ url_for('movie_detail', movie_id=show.movie_id) }}" class="btn btn-outline">&larr; Back to Showtimes</a>
+    <div style="display: flex; gap: 10px; align-items: center;">
+      <span class="hold-timer" id="hold-timer">Session: 10:00</span>
+      <a href="{{ url_for('movie_detail', movie_id=show.movie_id) }}" class="btn btn-outline btn-sm">&larr; Showtimes</a>
+    </div>
   </div>
 </div>
 
 <form id="booking-form" action="{{ url_for('book_seats', show_id=show.id) }}" method="post">
   <div class="seat-layout">
-    <div class="panel">
-      <div class="screen-curve">All eyes this way please &mdash; Screen</div>
+    <div>
+      <div class="panel">
+        <div class="seat-toolbar">
+          <div>
+            <div style="font-weight: 700; font-size: 0.92rem; margin-bottom: 6px;">How many seats?</div>
+            <div class="qty-pills" id="qty-pills">
+              {% for n in range(1, 7) %}
+                <button type="button" class="qty-pill {% if n == 2 %}active{% endif %}" data-qty="{{ n }}">{{ n }}</button>
+              {% endfor %}
+            </div>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" id="autopick-btn" class="btn btn-outline btn-sm">Auto-Pick Best Seats</button>
+            <button type="button" id="clear-seats-btn" class="btn btn-outline btn-sm">Clear</button>
+          </div>
+        </div>
 
-      {% for row_label, row_info in seat_rows %}
-        <div class="seat-row">
-          <span class="row-label">{{ row_label }}</span>
-          <span class="row-tier">{{ row_info.tier }} ₹{{ "%.0f"|format(row_info.price) }}</span>
-          {% for seat in row_info.seats %}
-            <button
-              type="button"
-              class="seat-btn tier-{{ seat.seat_tier }} {% if seat.is_booked %}booked{% endif %}"
-              data-seat-id="{{ seat.id }}"
-              data-seat-label="{{ seat.seat_label }}"
-              data-seat-price="{{ seat.price }}"
-              {% if seat.is_booked %}disabled{% endif %}
-            >
-              {{ seat.col_num }}
-            </button>
+        <div class="seat-scroll">
+          {% for section in tier_sections %}
+            <div class="tier-header">
+              {{ section.tier }} &mdash; ₹{{ "%.0f"|format(section.price) }}
+            </div>
+            {% for row_label, row_info in section.rows %}
+              <div class="seat-row">
+                <span class="row-label">{{ row_label }}</span>
+                {% for seat in row_info.seats %}
+                  {% if seat.col_num == 3 or seat.col_num == 9 %}
+                    <span class="seat-aisle" aria-hidden="true"></span>
+                  {% endif %}
+                  <button
+                    type="button"
+                    class="seat-btn tier-{{ seat.seat_tier }} {% if seat.is_booked %}booked{% endif %}"
+                    title="Seat {{ seat.seat_label }} • {{ seat.seat_tier }} • ₹{{ '%.0f'|format(seat.price) }}"
+                    data-seat-id="{{ seat.id }}"
+                    data-seat-label="{{ seat.seat_label }}"
+                    data-seat-tier="{{ seat.seat_tier }}"
+                    data-seat-row="{{ seat.row_label }}"
+                    data-seat-col="{{ seat.col_num }}"
+                    data-seat-price="{{ seat.price }}"
+                    {% if seat.is_booked %}disabled{% endif %}
+                  >
+                    {{ seat.col_num }}
+                  </button>
+                {% endfor %}
+              </div>
+            {% endfor %}
+          {% endfor %}
+
+          <div class="screen-curve">All eyes this way please &mdash; Screen</div>
+        </div>
+
+        <div class="legend">
+          <span class="legend-item"><span class="legend-box" style="background: rgba(34,197,94,0.2); border: 1px solid #22c55e;"></span> Silver</span>
+          <span class="legend-item"><span class="legend-box" style="background: rgba(245,158,11,0.2); border: 1px solid #f59e0b;"></span> Gold</span>
+          <span class="legend-item"><span class="legend-box" style="background: rgba(168,85,247,0.2); border: 1px solid #a855f7;"></span> Recliner</span>
+          <span class="legend-item"><span class="legend-box" style="background: #f84464;"></span> Selected</span>
+          <span class="legend-item"><span class="legend-box" style="background: #2b2e3b; border: 1px solid #3f4456;"></span> Booked</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap;">
+          <h3 style="margin: 0;">Grab a Bite! (Food &amp; Beverages)</h3>
+          <span class="muted" style="font-size: 0.84rem;">Pre-book snacks &amp; save on cinema prices</span>
+        </div>
+        <div class="combo-list">
+          {% for combo in food_combos %}
+            <div class="combo-item">
+              <div>
+                <div style="font-weight: 700; font-size: 0.92rem;">
+                  {{ combo.name }}
+                  <span class="badge" style="margin-left: 6px;">{{ combo.tag }}</span>
+                </div>
+                <div class="muted" style="font-size: 0.84rem;">₹{{ "%.0f"|format(combo.price) }}</div>
+              </div>
+              <div class="stepper">
+                <input type="hidden" name="addon_{{ combo.id }}" id="addon-input-{{ combo.id }}" value="0" />
+                <button type="button" class="combo-minus" data-combo-id="{{ combo.id }}" data-combo-price="{{ combo.price }}">-</button>
+                <span id="addon-qty-{{ combo.id }}" style="min-width: 18px; text-align: center; font-weight: 700;">0</span>
+                <button type="button" class="combo-plus" data-combo-id="{{ combo.id }}" data-combo-price="{{ combo.price }}">+</button>
+              </div>
+            </div>
           {% endfor %}
         </div>
-      {% endfor %}
-
-      <div class="legend">
-        <span class="legend-item"><span class="legend-box" style="background: rgba(34,197,94,0.2); border: 1px solid #22c55e;"></span> Silver</span>
-        <span class="legend-item"><span class="legend-box" style="background: rgba(245,158,11,0.2); border: 1px solid #f59e0b;"></span> Gold</span>
-        <span class="legend-item"><span class="legend-box" style="background: rgba(168,85,247,0.2); border: 1px solid #a855f7;"></span> Recliner</span>
-        <span class="legend-item"><span class="legend-box" style="background: #f84464;"></span> Selected</span>
-        <span class="legend-item"><span class="legend-box" style="background: #2b2e3b; border: 1px solid #3f4456;"></span> Booked</span>
       </div>
     </div>
 
     <aside class="panel">
-      <h3 style="margin-top: 0;">Booking Summary</h3>
+      <h3 style="margin-top: 0;">Booking Summary &amp; Checkout</h3>
       <div id="hidden-seat-inputs"></div>
 
-      <div class="kv-grid">
-        <div>
-          <div class="kv-label">Selected Seats</div>
-          <div class="kv-val" id="selected-labels">None</div>
-        </div>
-        <div>
-          <div class="kv-label">Ticket Subtotal</div>
-          <div class="kv-val" id="subtotal-val">₹0.00</div>
-        </div>
-        <div>
-          <div class="kv-label">Convenience Fee</div>
-          <div class="kv-val" id="fee-val">₹0.00</div>
-        </div>
-        <div>
-          <div class="kv-label">Total Payable</div>
-          <div class="kv-val" id="total-val" style="color: var(--brand);">₹0.00</div>
-        </div>
+      <div style="margin-bottom: 10px;">
+        <div class="kv-label">Selected Seats</div>
+        <div class="kv-val" id="selected-labels" style="color: var(--brand);">None selected</div>
       </div>
 
-      <div class="form-grid">
-        <input type="text" name="full_name" placeholder="Full Name" required />
-        <input type="email" name="email" placeholder="Email Address" required />
-        <input type="text" name="phone" placeholder="Mobile Number" required />
-        <select name="payment_method" required>
-          {% for method in payment_methods %}
-            <option value="{{ method }}">{{ method }}</option>
-          {% endfor %}
-        </select>
-        <button type="submit" id="book-btn" class="btn btn-primary" disabled>
-          Select Seats to Continue
-        </button>
+      <div>
+        <div class="kv-label" style="margin-bottom: 6px;">Apply Promo Offer</div>
+        <div style="display: flex; gap: 6px;">
+          <input type="text" name="promo_code" id="promo-input" placeholder="Enter promo code" style="flex: 1; text-transform: uppercase;" />
+          <button type="button" id="apply-promo-btn" class="btn btn-outline btn-sm">Apply</button>
+        </div>
+        <div id="promo-msg" class="muted" style="font-size: 0.8rem; margin-top: 4px;"></div>
+        {% if promo_codes %}
+          <div class="promo-pills">
+            {% for p in promo_codes %}
+              <button type="button" class="promo-chip" data-code="{{ p.code }}" title="{{ p.description }}">
+                {{ p.code }}
+              </button>
+            {% endfor %}
+          </div>
+        {% endif %}
       </div>
+
+      <div class="bill-rows">
+        <div class="bill-row"><span>Tickets Subtotal</span><span id="subtotal-val">₹0.00</span></div>
+        <div class="bill-row"><span>Food &amp; Beverages</span><span id="addons-val">₹0.00</span></div>
+        <div class="bill-row"><span>Convenience Fee</span><span id="fee-val">₹0.00</span></div>
+        <div class="bill-row"><span>Integrated GST (18%)</span><span id="gst-val">₹0.00</span></div>
+        <div class="bill-row" id="discount-row" style="display: none; color: #86efac;">
+          <span>Promo Discount</span><span id="discount-val">-₹0.00</span>
+        </div>
+        <div class="bill-row bill-total"><span>Amount Payable</span><span id="total-val">₹0.00</span></div>
+      </div>
+
+      <div class="form-grid" style="margin-bottom: 14px;">
+        <input type="text" name="full_name" placeholder="Full Name" required />
+        <input type="email" name="email" placeholder="Email for M-Ticket" required />
+        <input type="text" name="phone" placeholder="Mobile Number" required />
+      </div>
+
+      <div class="kv-label" style="margin-bottom: 6px;">Payment Method</div>
+      <input type="hidden" name="payment_method" id="payment-method-input" value="UPI" />
+      <div class="pay-tabs" id="pay-tabs">
+        <button type="button" class="pay-tab active" data-method="UPI">UPI</button>
+        <button type="button" class="pay-tab" data-method="CARD">Card</button>
+        <button type="button" class="pay-tab" data-method="NETBANKING">Bank</button>
+        <button type="button" class="pay-tab" data-method="WALLET">Wallet</button>
+      </div>
+
+      <div class="pay-pane active" id="pane-UPI">
+        <div class="muted" style="font-size: 0.8rem;">Pay via GPay / PhonePe / Paytm UPI ID</div>
+        <input type="text" name="upi_id" id="upi-input" placeholder="e.g. name@okaxis (or leave blank for Instant QR)" />
+      </div>
+
+      <div class="pay-pane" id="pane-CARD">
+        <input type="text" name="card_number" id="card-num" placeholder="Card Number (16 digits)" maxlength="19" />
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <input type="text" name="card_expiry" id="card-exp" placeholder="MM/YY" maxlength="5" />
+          <input type="password" name="card_cvv" id="card-cvv" placeholder="CVV" maxlength="4" />
+        </div>
+        <div class="muted" style="font-size: 0.74rem;">Only masked last-4 digits are recorded for receipt display.</div>
+      </div>
+
+      <div class="pay-pane" id="pane-NETBANKING">
+        <select name="bank_name">
+          <option value="HDFC Bank">HDFC Bank</option>
+          <option value="ICICI Bank">ICICI Bank</option>
+          <option value="State Bank of India">State Bank of India</option>
+          <option value="Axis Bank">Axis Bank</option>
+          <option value="Kotak Mahindra Bank">Kotak Mahindra Bank</option>
+        </select>
+      </div>
+
+      <div class="pay-pane" id="pane-WALLET">
+        <select name="wallet_name">
+          <option value="Paytm Wallet">Paytm Wallet</option>
+          <option value="Amazon Pay">Amazon Pay</option>
+          <option value="PhonePe Wallet">PhonePe Wallet</option>
+        </select>
+      </div>
+
+      <button type="submit" id="book-btn" class="btn btn-primary" style="width: 100%;" disabled>
+        Select Seats to Continue
+      </button>
     </aside>
   </div>
 </form>
@@ -90,47 +201,101 @@
 <script>
   (() => {
     const selected = new Map();
+    const comboQty = new Map();
+    const comboPrice = new Map();
+    let targetQty = 2;
+    let discountAmount = 0;
+
     const labelsEl = document.getElementById("selected-labels");
     const subtotalEl = document.getElementById("subtotal-val");
+    const addonsEl = document.getElementById("addons-val");
     const feeEl = document.getElementById("fee-val");
+    const gstEl = document.getElementById("gst-val");
+    const discountRow = document.getElementById("discount-row");
+    const discountEl = document.getElementById("discount-val");
     const totalEl = document.getElementById("total-val");
     const hiddenEl = document.getElementById("hidden-seat-inputs");
     const bookBtn = document.getElementById("book-btn");
+    const promoInput = document.getElementById("promo-input");
+    const promoMsg = document.getElementById("promo-msg");
+    const payMethodInput = document.getElementById("payment-method-input");
+
+    // 10-minute hold countdown
+    let secondsLeft = 600;
+    const timerEl = document.getElementById("hold-timer");
+    setInterval(() => {
+      if (secondsLeft > 0) secondsLeft -= 1;
+      const m = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
+      const s = String(secondsLeft % 60).padStart(2, "0");
+      timerEl.textContent = `Hold: ${m}:${s}`;
+    }, 1000);
+
+    function currentTotals() {
+      let subtotal = 0;
+      for (const item of selected.values()) subtotal += item.price;
+      let addons = 0;
+      for (const [id, qty] of comboQty.entries()) {
+        addons += (comboPrice.get(id) || 0) * qty;
+      }
+      const fee = selected.size > 0 ? selected.size * 28.0 + subtotal * 0.02 : 0;
+      const gst = fee * 0.18;
+      const clampedDiscount = Math.min(discountAmount, subtotal + addons);
+      const total = Math.max(0, subtotal + addons + fee + gst - clampedDiscount);
+      return { subtotal, addons, fee, gst, clampedDiscount, total };
+    }
 
     function renderSummary() {
       const items = Array.from(selected.values());
       hiddenEl.innerHTML = "";
-      if (items.length === 0) {
-        labelsEl.textContent = "None";
-        subtotalEl.textContent = "₹0.00";
-        feeEl.textContent = "₹0.00";
-        totalEl.textContent = "₹0.00";
-        bookBtn.disabled = true;
-        bookBtn.textContent = "Select Seats to Continue";
-        return;
-      }
-
-      let subtotal = 0;
-      const labels = [];
       for (const item of items) {
-        subtotal += item.price;
-        labels.push(item.label);
         const inp = document.createElement("input");
         inp.type = "hidden";
         inp.name = "seat_ids";
         inp.value = item.id;
         hiddenEl.appendChild(inp);
       }
-      const fee = items.length * 28.0 + subtotal * 0.02;
-      const total = subtotal + fee;
-      labelsEl.textContent = labels.join(", ");
-      subtotalEl.textContent = `₹${subtotal.toFixed(2)}`;
-      feeEl.textContent = `₹${fee.toFixed(2)}`;
-      totalEl.textContent = `₹${total.toFixed(2)}`;
-      bookBtn.disabled = false;
-      bookBtn.textContent = `Pay ₹${total.toFixed(2)} & Book (${items.length})`;
+
+      const t = currentTotals();
+      labelsEl.textContent = items.length ? items.map((i) => i.label).join(", ") : "None selected";
+      subtotalEl.textContent = `₹${t.subtotal.toFixed(2)}`;
+      addonsEl.textContent = `₹${t.addons.toFixed(2)}`;
+      feeEl.textContent = `₹${t.fee.toFixed(2)}`;
+      gstEl.textContent = `₹${t.gst.toFixed(2)}`;
+      if (t.clampedDiscount > 0) {
+        discountRow.style.display = "flex";
+        discountEl.textContent = `-₹${t.clampedDiscount.toFixed(2)}`;
+      } else {
+        discountRow.style.display = "none";
+      }
+      totalEl.textContent = `₹${t.total.toFixed(2)}`;
+
+      if (items.length === 0) {
+        bookBtn.disabled = true;
+        bookBtn.textContent = "Select Seats to Continue";
+      } else {
+        bookBtn.disabled = false;
+        bookBtn.textContent = `Pay ₹${t.total.toFixed(2)} & Book (${items.length})`;
+      }
     }
 
+    function clearSeats() {
+      selected.clear();
+      document.querySelectorAll(".seat-btn.selected").forEach((b) => b.classList.remove("selected"));
+      discountAmount = 0;
+      promoMsg.textContent = "";
+      renderSummary();
+    }
+
+    // Seat quantity pills
+    document.querySelectorAll("#qty-pills .qty-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        document.querySelectorAll("#qty-pills .qty-pill").forEach((p) => p.classList.remove("active"));
+        pill.classList.add("active");
+        targetQty = parseInt(pill.dataset.qty, 10);
+      });
+    });
+
+    // Individual seat click (also offers adjacent selection if empty)
     document.querySelectorAll(".seat-btn:not(.booked)").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = btn.dataset.seatId;
@@ -151,6 +316,135 @@
         }
         renderSummary();
       });
+    });
+
+    // Auto-pick consecutive best seats (prefers GOLD, then SILVER, then RECLINER)
+    document.getElementById("autopick-btn").addEventListener("click", () => {
+      clearSeats();
+      const rows = Array.from(document.querySelectorAll(".seat-row"));
+      const orderedRows = [
+        ...rows.filter((r) => r.querySelector(".tier-GOLD")),
+        ...rows.filter((r) => r.querySelector(".tier-SILVER")),
+        ...rows.filter((r) => r.querySelector(".tier-RECLINER")),
+      ];
+      for (const row of orderedRows) {
+        const btns = Array.from(row.querySelectorAll(".seat-btn:not(.booked)"));
+        for (let i = 0; i <= btns.length - targetQty; i++) {
+          const slice = btns.slice(i, i + targetQty);
+          const contiguous = slice.every(
+            (b, idx) => idx === 0 || parseInt(b.dataset.seatCol, 10) === parseInt(slice[idx - 1].dataset.seatCol, 10) + 1
+          );
+          if (contiguous) {
+            slice.forEach((b) => {
+              selected.set(b.dataset.seatId, {
+                id: b.dataset.seatId,
+                label: b.dataset.seatLabel,
+                price: parseFloat(b.dataset.seatPrice),
+              });
+              b.classList.add("selected");
+            });
+            renderSummary();
+            return;
+          }
+        }
+      }
+      // Fallback: pick first targetQty free seats
+      const allFree = Array.from(document.querySelectorAll(".seat-btn:not(.booked)")).slice(0, targetQty);
+      allFree.forEach((b) => {
+        selected.set(b.dataset.seatId, {
+          id: b.dataset.seatId,
+          label: b.dataset.seatLabel,
+          price: parseFloat(b.dataset.seatPrice),
+        });
+        b.classList.add("selected");
+      });
+      renderSummary();
+    });
+
+    document.getElementById("clear-seats-btn").addEventListener("click", clearSeats);
+
+    // Food & Beverages steppers
+    document.querySelectorAll(".combo-plus").forEach((btn) => {
+      const id = btn.dataset.comboId;
+      comboPrice.set(id, parseFloat(btn.dataset.comboPrice));
+      comboQty.set(id, 0);
+      btn.addEventListener("click", () => {
+        const next = Math.min(10, (comboQty.get(id) || 0) + 1);
+        comboQty.set(id, next);
+        document.getElementById(`addon-qty-${id}`).textContent = String(next);
+        document.getElementById(`addon-input-${id}`).value = String(next);
+        renderSummary();
+      });
+    });
+    document.querySelectorAll(".combo-minus").forEach((btn) => {
+      const id = btn.dataset.comboId;
+      btn.addEventListener("click", () => {
+        const next = Math.max(0, (comboQty.get(id) || 0) - 1);
+        comboQty.set(id, next);
+        document.getElementById(`addon-qty-${id}`).textContent = String(next);
+        document.getElementById(`addon-input-${id}`).value = String(next);
+        renderSummary();
+      });
+    });
+
+    // Promo validation
+    async function applyPromo() {
+      const code = promoInput.value.trim().toUpperCase();
+      promoInput.value = code;
+      if (!code) {
+        discountAmount = 0;
+        promoMsg.textContent = "";
+        renderSummary();
+        return;
+      }
+      const t = currentTotals();
+      const resp = await fetch("/api/promo/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, eligible_amount: t.subtotal + t.addons }),
+      });
+      const data = await resp.json();
+      if (resp.ok && data.valid) {
+        discountAmount = data.discount;
+        promoMsg.style.color = "#86efac";
+        promoMsg.textContent = `Applied ${data.code}: -₹${data.discount.toFixed(2)} (${data.description})`;
+      } else {
+        discountAmount = 0;
+        promoMsg.style.color = "#fda4af";
+        promoMsg.textContent = data.error || "Invalid promo code";
+      }
+      renderSummary();
+    }
+    document.getElementById("apply-promo-btn").addEventListener("click", applyPromo);
+    document.querySelectorAll(".promo-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        promoInput.value = chip.dataset.code;
+        applyPromo();
+      });
+    });
+
+    // Payment Tabs
+    document.querySelectorAll("#pay-tabs .pay-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll("#pay-tabs .pay-tab").forEach((t) => t.classList.remove("active"));
+        document.querySelectorAll(".pay-pane").forEach((p) => p.classList.remove("active"));
+        tab.classList.add("active");
+        const method = tab.dataset.method;
+        payMethodInput.value = method;
+        document.getElementById(`pane-${method}`).classList.add("active");
+      });
+    });
+
+    // Format card number with spaces
+    const cardNum = document.getElementById("card-num");
+    cardNum.addEventListener("input", () => {
+      const digits = cardNum.value.replace(/\D/g, "").slice(0, 16);
+      cardNum.value = digits.replace(/(.{4})/g, "$1 ").trim();
+    });
+
+    document.getElementById("booking-form").addEventListener("submit", () => {
+      bookBtn.disabled = true;
+      bookBtn.textContent = "Processing Payment Securely...";
     });
   })();
 </script>

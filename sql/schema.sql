@@ -64,6 +64,8 @@ CREATE TABLE IF NOT EXISTS movies (
     certification VARCHAR(10) NOT NULL DEFAULT 'UA',
     release_year YEAR NOT NULL,
     description TEXT NOT NULL,
+    director VARCHAR(150) NOT NULL DEFAULT '',
+    cast_list VARCHAR(300) NOT NULL DEFAULT '',
     poster_gradient VARCHAR(120) NOT NULL DEFAULT 'linear-gradient(135deg, #e11d48, #1e1b4b)',
     poster_url VARCHAR(500) NOT NULL DEFAULT '',
     collection_in_mil DECIMAL(7, 2) NOT NULL DEFAULT 0.00,
@@ -103,8 +105,13 @@ CREATE TABLE IF NOT EXISTS bookings (
     user_id INT NOT NULL,
     show_id INT NOT NULL,
     seat_summary VARCHAR(255) NOT NULL,
+    addons_summary VARCHAR(255) NOT NULL DEFAULT '',
     subtotal DECIMAL(10, 2) NOT NULL,
+    addons_total DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
     convenience_fee DECIMAL(8, 2) NOT NULL,
+    gst_amount DECIMAL(8, 2) NOT NULL DEFAULT 0.00,
+    promo_code VARCHAR(40) NOT NULL DEFAULT '',
+    discount_amount DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
     total_amount DECIMAL(10, 2) NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'CONFIRMED',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -140,6 +147,7 @@ CREATE TABLE IF NOT EXISTS payments (
     booking_id INT NOT NULL,
     amount DECIMAL(10, 2) NOT NULL,
     payment_method VARCHAR(30) NOT NULL,
+    payment_details VARCHAR(120) NOT NULL DEFAULT '',
     payment_status VARCHAR(20) NOT NULL DEFAULT 'SUCCESS',
     transaction_ref VARCHAR(64) NOT NULL,
     paid_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -164,4 +172,16 @@ CREATE TABLE IF NOT EXISTS reviews (
     CONSTRAINT fk_reviews_user
         FOREIGN KEY (user_id) REFERENCES users(id)
         ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS promo_codes (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    code VARCHAR(40) NOT NULL,
+    description VARCHAR(200) NOT NULL,
+    discount_type VARCHAR(20) NOT NULL DEFAULT 'PERCENT',
+    discount_value DECIMAL(8, 2) NOT NULL,
+    max_discount DECIMAL(8, 2) NOT NULL DEFAULT 150.00,
+    min_order DECIMAL(8, 2) NOT NULL DEFAULT 0.00,
+    is_active TINYINT NOT NULL DEFAULT 1,
+    UNIQUE KEY uq_promo_code (code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
