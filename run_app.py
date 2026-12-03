@@ -29,7 +29,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    url = f"http://{args.host}:{args.port}"
+    url = f"http://{args.host}:{args.port}/"
 
     try:
         config = load_config()
@@ -43,7 +43,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         return 1
 
-    print(f"BookMyShow Replica running at {url}")
+    print(f"BookMyShow — Movies in All Cities: {url}")
     if not args.no_browser:
         timer = threading.Timer(1.2, webbrowser.open, args=(url,))
         timer.daemon = True

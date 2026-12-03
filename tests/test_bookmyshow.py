@@ -445,7 +445,7 @@ def test_run_app_launcher_opens_browser(
 
     rc = run_app.main(["--port", "5051"])
     assert rc == 0
-    assert opened_urls == ["http://127.0.0.1:5051"]
+    assert opened_urls == ["http://127.0.0.1:5051/"]
     assert started_server == [("127.0.0.1", 5051)]
 
 

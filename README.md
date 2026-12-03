@@ -23,6 +23,7 @@ A complete **BookMyShow** ticket-booking, movie-rating, and box-office analytics
 ## Project Structure
 
 ```text
+├── RUN.md                      # Quick run guide with live browser link
 ├── run_app.py                  # One-step launcher (starts server + opens browser)
 ├── run_app.bat                 # Windows double-click launcher
 ├── main.py                     # CLI & web server entrypoint
@@ -72,7 +73,9 @@ A complete **BookMyShow** ticket-booking, movie-rating, and box-office analytics
    ```powershell
    .\.venv\Scripts\python.exe run_app.py
    ```
-   *(Or double-click `run_app.bat` on Windows.)*
+   *(Or double-click `run_app.bat` on Windows, or see [RUN.md](RUN.md).)*
+
+   Once running, open **[BookMyShow — Movies in All Cities](http://127.0.0.1:5000/)**.
 
    Additional CLI modes:
    ```powershell
