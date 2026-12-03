@@ -1,5 +1,7 @@
 # COVID-19 SQL Data Exploration (Data Analyst Portfolio Project 1/4)
 
+**Live Mobile & Web App:** https://covid-sql-eda-production.up.railway.app
+
 Inspired by **Alex The Analyst's** SQL Data Exploration project, implemented in **MySQL 8.0 + Python + Flask** with an interactive, mobile-friendly BI dashboard and live SQL Query Lab.
 
 ## Key SQL Skills Demonstrated

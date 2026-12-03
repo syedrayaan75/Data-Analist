@@ -3,7 +3,7 @@
 This repository contains two full-stack **Python + MySQL** portfolio projects with live mobile-ready web UIs:
 
 1. **BookMyShow Replica** *(Root directory)* — Interactive ticket booking, tiered cinema hall seat selection, F&B combos, promo offers, payment gateway, QR M-Tickets, and box-office analytics (`https://bookmyshow-web-production.up.railway.app`).
-2. **[COVID-19 SQL Data Exploration (Project 1/4)](covid-sql-data-exploration/README.md)** — Alex The Analyst-inspired end-to-end SQL EDA across `CovidDeaths` and `CovidVaccinations` (multi-table `JOIN`s, `CAST`, `SUM() OVER` window functions, CTEs, temp tables, `CREATE VIEW`s, Tableau/Power BI CSV exports, and mobile BI dashboard).
+2. **[COVID-19 SQL Data Exploration (Project 1/4)](covid-sql-data-exploration/README.md)** — Alex The Analyst-inspired end-to-end SQL EDA across `CovidDeaths` and `CovidVaccinations` (multi-table `JOIN`s, `CAST`, `SUM() OVER` window functions, CTEs, temp tables, `CREATE VIEW`s, Tableau/Power BI CSV exports, and mobile BI dashboard: `https://covid-sql-eda-production.up.railway.app`).
 
 ---
 
