@@ -23,6 +23,8 @@ A complete **BookMyShow** ticket-booking, movie-rating, and box-office analytics
 ## Project Structure
 
 ```text
+├── run_app.py                  # One-step launcher (starts server + opens browser)
+├── run_app.bat                 # Windows double-click launcher
 ├── main.py                     # CLI & web server entrypoint
 ├── bookmyshow/
 │   ├── config.py               # .env & environment configuration loader
@@ -66,7 +68,13 @@ A complete **BookMyShow** ticket-booking, movie-rating, and box-office analytics
    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
    ```
 
-3. **Initialize, seed & run**:
+3. **Run in 1 command (initializes DB, starts server & opens browser automatically)**:
+   ```powershell
+   .\.venv\Scripts\python.exe run_app.py
+   ```
+   *(Or double-click `run_app.bat` on Windows.)*
+
+   Additional CLI modes:
    ```powershell
    # Verify MySQL connectivity
    .\.venv\Scripts\python.exe main.py --check
@@ -74,7 +82,7 @@ A complete **BookMyShow** ticket-booking, movie-rating, and box-office analytics
    # Run end-to-end DDL, booking, conflict & analytics demo
    .\.venv\Scripts\python.exe main.py --demo
 
-   # Launch the BookMyShow web app at http://127.0.0.1:5000
+   # Launch the BookMyShow web app at http://127.0.0.1:5000 (without auto-opening browser)
    .\.venv\Scripts\python.exe main.py --web
 
    # Or launch the interactive terminal menu

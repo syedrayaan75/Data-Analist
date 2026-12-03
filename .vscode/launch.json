@@ -2,6 +2,14 @@
   "version": "0.2.0",
   "configurations": [
     {
+      "name": "BookMyShow: Launch & Open Browser",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}\\run_app.py",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
       "name": "BookMyShow: Web App (Flask)",
       "type": "debugpy",
       "request": "launch",

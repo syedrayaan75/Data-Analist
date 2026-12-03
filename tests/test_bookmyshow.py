@@ -29,6 +29,7 @@ from bookmyshow.schema import (
 )
 from bookmyshow.seed import seed_sample_data
 from bookmyshow.web import create_app
+import run_app
 
 
 def _adapt_mysql_sql_to_sqlite(sql: str) -> str:
@@ -407,6 +408,45 @@ def test_demo_and_cli_help(
     with pytest.raises(SystemExit) as exc_info:
         main(["--help"])
     assert exc_info.value.code == 0
+
+    with pytest.raises(SystemExit) as run_exc:
+        run_app.main(["--help"])
+    assert run_exc.value.code == 0
+
+
+def test_run_app_launcher_opens_browser(
+    db: DatabaseManager,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    opened_urls: list[str] = []
+    started_server: list[tuple[str, int]] = []
+
+    class FakeTimer:
+        def __init__(self, interval: float, fn: Any, args: tuple[Any, ...]) -> None:
+            del interval
+            self._fn = fn
+            self._args = args
+            self.daemon = False
+
+        def start(self) -> None:
+            self._fn(*self._args)
+
+    app = create_app(db, auto_init_seed=True)
+    monkeypatch.setattr(run_app, "load_config", lambda: db.config)
+    monkeypatch.setattr(run_app, "DatabaseManager", lambda cfg: db)
+    monkeypatch.setattr(run_app, "create_app", lambda *a, **kw: app)
+    monkeypatch.setattr(run_app.threading, "Timer", FakeTimer)
+    monkeypatch.setattr(run_app.webbrowser, "open", lambda url: opened_urls.append(url))
+    monkeypatch.setattr(
+        app,
+        "run",
+        lambda host="127.0.0.1", port=5000, debug=False: started_server.append((host, port)),
+    )
+
+    rc = run_app.main(["--port", "5051"])
+    assert rc == 0
+    assert opened_urls == ["http://127.0.0.1:5051"]
+    assert started_server == [("127.0.0.1", 5051)]
 
 
 @pytest.mark.integration
