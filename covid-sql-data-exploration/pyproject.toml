@@ -1,0 +1,5 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "integration: tests requiring a live MySQL server (enable with MYSQL_TEST_LIVE=1)",
+]

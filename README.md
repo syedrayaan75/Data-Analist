@@ -1,4 +1,13 @@
-# BookMyShow Replica — Python, Flask & MySQL (Data Analytics & Transactional Booking)
+# Data Analyst & Python/MySQL Portfolio (`syedrayaan75/Data-Analist`)
+
+This repository contains two full-stack **Python + MySQL** portfolio projects with live mobile-ready web UIs:
+
+1. **BookMyShow Replica** *(Root directory)* — Interactive ticket booking, tiered cinema hall seat selection, F&B combos, promo offers, payment gateway, QR M-Tickets, and box-office analytics (`https://bookmyshow-web-production.up.railway.app`).
+2. **[COVID-19 SQL Data Exploration (Project 1/4)](covid-sql-data-exploration/README.md)** — Alex The Analyst-inspired end-to-end SQL EDA across `CovidDeaths` and `CovidVaccinations` (multi-table `JOIN`s, `CAST`, `SUM() OVER` window functions, CTEs, temp tables, `CREATE VIEW`s, Tableau/Power BI CSV exports, and mobile BI dashboard).
+
+---
+
+# Project 1: BookMyShow Replica — Python, Flask & MySQL
 
 A complete **BookMyShow** ticket-booking, movie-rating, and box-office analytics replica built with **Python**, **Flask**, and **MySQL 8.0**, configured for **VS Code**.
 

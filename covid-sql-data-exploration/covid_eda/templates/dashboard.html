@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}COVID-19 SQL Data Exploration — BI Dashboard{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div>
+    <h1>Global COVID-19 Deaths &amp; Vaccinations EDA</h1>
+    <div class="muted">
+      Multi-table MySQL exploration across <strong>CovidDeaths</strong> &amp; <strong>CovidVaccinations</strong> ({{ global_stats.country_count }} countries, {{ global_stats.rows_count }} snapshots).
+    </div>
+  </div>
+  <a href="{{ url_for('sql_lab', country=selected_country) }}" class="btn btn-primary">Open SQL Lab &amp; Views</a>
+</section>
+
+<section class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Global Cases</div>
+    <div class="kpi-value" style="color: var(--accent);">{{ "{:,}".format(global_stats.total_cases) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Global Deaths</div>
+    <div class="kpi-value" style="color: var(--rose);">{{ "{:,}".format(global_stats.total_deaths) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Global Death Rate</div>
+    <div class="kpi-value" style="color: var(--amber);">{{ "%.2f"|format(global_stats.death_percentage) }}%</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Vaccine Doses Administered</div>
+    <div class="kpi-value" style="color: var(--emerald);">{{ "{:,}".format(global_stats.total_vaccinations) }}</div>
+  </div>
+</section>
+
+<div class="grid-2">
+  <section class="panel">
+    <h2 style="margin-top: 0; font-size: 1.15rem;">Continent Death Counts (<code>vw_continent_death_counts</code>)</h2>
+    {% set max_deaths = (continent_rows[0].total_death_count if continent_rows else 1) or 1 %}
+    {% for row in continent_rows %}
+      <div class="bar-row">
+        <div class="bar-head">
+          <strong>{{ row.continent }}</strong>
+          <span class="muted">{{ "{:,}".format(row.total_death_count|int) }} deaths ({{ row.death_percentage }}% CFR)</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width: {{ ((row.total_death_count / max_deaths) * 100)|round(1) }}%;"></div>
+        </div>
+      </div>
+    {% endfor %}
+  </section>
+
+  <section class="panel">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
+      <h2 style="margin: 0; font-size: 1.15rem;">Rolling Vaccination &amp; Infection Trend</h2>
+      <form method="get" action="{{ url_for('dashboard') }}" style="display: flex; gap: 6px;">
+        {% if active_continent %}<input type="hidden" name="continent" value="{{ active_continent }}" />{% endif %}
+        <select name="country" onchange="this.form.submit()">
+          {% for c in countries %}
+            <option value="{{ c }}" {% if c == selected_country %}selected{% endif %}>{{ c }}</option>
+          {% endfor %}
+        </select>
+      </form>
+    </div>
+
+    {% if timeseries %}
+      {% set latest = timeseries[-1] %}
+      <div style="display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; font-size: 0.88rem;">
+        <span><strong>{{ selected_country }}</strong> Pop: {{ "{:,}".format(latest.population|int) }}</span>
+        <span>Infected: <strong style="color: var(--accent);">{{ latest.percent_population_infected }}%</strong></span>
+        <span>Death %: <strong style="color: var(--rose);">{{ latest.death_percentage }}%</strong></span>
+        <span>Rolling Vac %: <strong style="color: var(--emerald);">{{ latest.percent_vaccinated }}%</strong></span>
+      </div>
+
+      <div class="table-wrap" style="max-height: 240px; overflow-y: auto;">
+        <table style="min-width: 440px;">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Total Cases</th>
+              <th>Death %</th>
+              <th>Rolling Vaccinated</th>
+              <th>Vac %</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in timeseries|reverse %}
+              <tr>
+                <td>{{ r.report_date }}</td>
+                <td>{{ "{:,}".format(r.total_cases|int) }}</td>
+                <td>{{ r.death_percentage }}%</td>
+                <td>{{ "{:,}".format((r.rolling_people_vaccinated or 0)|int) }}</td>
+                <td style="color: var(--emerald); font-weight: 700;">{{ r.percent_vaccinated or 0 }}%</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </section>
+</div>
+
+<section class="panel">
+  <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
+    <h2 style="margin: 0; font-size: 1.15rem;">Country Infection &amp; Mortality Rates (<code>vw_country_infection_rates</code>)</h2>
+    <a href="{{ url_for('export_bi_csv', view_name='vw_country_infection_rates') }}" class="btn btn-outline">Download BI CSV</a>
+  </div>
+
+  <form method="get" action="{{ url_for('dashboard') }}" class="filter-bar">
+    <input type="hidden" name="country" value="{{ selected_country }}" />
+    <select name="continent">
+      <option value="">All Continents</option>
+      {% for cont in continents %}
+        <option value="{{ cont }}" {% if active_continent == cont %}selected{% endif %}>{{ cont }}</option>
+      {% endfor %}
+    </select>
+    <input type="text" name="q" value="{{ search_query }}" placeholder="Search country..." />
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-outline">Reset</a>
+  </form>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Country</th>
+          <th>Continent</th>
+          <th>Population</th>
+          <th>Peak Cases</th>
+          <th>Total Deaths</th>
+          <th>% Infected</th>
+          <th>Death %</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in country_rows %}
+          <tr>
+            <td>
+              <a href="{{ url_for('dashboard', country=row.location, continent=active_continent) }}" style="color: var(--accent); font-weight: 700;">
+                {{ row.location }}
+              </a>
+            </td>
+            <td>{{ row.continent }}</td>
+            <td>{{ "{:,}".format(row.population|int) }}</td>
+            <td>{{ "{:,}".format(row.highest_infection_count|int) }}</td>
+            <td>{{ "{:,}".format(row.total_death_count|int) }}</td>
+            <td style="color: var(--emerald); font-weight: 700;">{{ row.percent_population_infected }}%</td>
+            <td style="color: var(--amber);">{{ row.death_percentage }}%</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

@@ -37,6 +37,15 @@
       "justMyCode": true
     },
     {
+      "name": "COVID-19 SQL EDA: BI Dashboard (Port 5001)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}\\covid-sql-data-exploration\\main.py",
+      "cwd": "${workspaceFolder}\\covid-sql-data-exploration",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
       "name": "BookMyShow: Run Pytest (with Live MySQL)",
       "type": "debugpy",
       "request": "launch",

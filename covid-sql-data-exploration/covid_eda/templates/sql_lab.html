@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}SQL Query Lab &amp; BI Views — COVID-19 EDA{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div>
+    <h1>SQL Exploration Lab &amp; BI View Exports</h1>
+    <div class="muted">Inspect the live MySQL queries (CTEs, Temp Tables, Window Functions, JOINs, CAST, and Views) and download CSVs for Tableau / Power BI.</div>
+  </div>
+  <form method="get" action="{{ url_for('sql_lab') }}">
+    <select name="country" onchange="this.form.submit()">
+      {% for c in countries %}
+        <option value="{{ c }}" {% if c == selected_country %}selected{% endif %}>Country: {{ c }}</option>
+      {% endfor %}
+    </select>
+  </form>
+</section>
+
+<section class="panel">
+  <h2 style="margin-top: 0; font-size: 1.1rem;">Download Tableau / Power BI Ready SQL Views (CSV)</h2>
+  <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+    {% for view_name in bi_views %}
+      <a href="{{ url_for('export_bi_csv', view_name=view_name) }}" class="btn btn-outline">
+        Export {{ view_name }}.csv
+      </a>
+    {% endfor %}
+  </div>
+</section>
+
+{% for q in queries %}
+  <section class="panel">
+    <h2 style="margin: 0 0 8px; font-size: 1.1rem;">{{ q.title }}</h2>
+    <div class="skill-badges">
+      {% for s in q.skills %}
+        <span class="badge">{{ s }}</span>
+      {% endfor %}
+    </div>
+    <pre class="sql-box">{{ q.sql }}</pre>
+    {% if q.rows %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              {% for col in q.rows[0].keys() %}
+                <th>{{ col }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in q.rows %}
+              <tr>
+                {% for val in row.values() %}
+                  <td>{{ val }}</td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </section>
+{% endfor %}
+{% endblock %}
